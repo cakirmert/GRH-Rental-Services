@@ -1,6 +1,6 @@
 "use client"
 
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
 import { useI18n } from "@/locales/i18n"
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card"
 import {
@@ -14,9 +14,12 @@ import {
 import { Loader2, AlertCircle } from "lucide-react"
 import { formatInBerlin } from "@/lib/berlin-time"
 
+import { useQuery } from "@tanstack/react-query"
+
 export default function CancelledByStaffTab() {
+  const trpc = useTRPC()
   const { t, locale } = useI18n()
-  const { data = [], isLoading, error } = trpc.admin.staffCancelledBookings.useQuery()
+  const { data = [], isLoading, error } = useQuery(trpc.admin.staffCancelledBookings.queryOptions())
 
   if (isLoading) {
     return (

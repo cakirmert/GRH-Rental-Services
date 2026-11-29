@@ -3,7 +3,7 @@
 import { useRef, useState } from "react"
 import type { inferRouterOutputs } from "@trpc/server"
 import type { AppRouter } from "@/server/routers/appRouter"
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
 import { useI18n } from "@/locales/i18n"
 import { retentionCopy } from "@/locales/retention"
 import { formatInBerlin } from "@/lib/berlin-time"
@@ -20,6 +20,8 @@ import {
 } from "@/components/ui/alert-dialog"
 import { AlertTriangle, CheckCircle2, Clock3, Loader2, Trash2 } from "lucide-react"
 
+import { useQueryClient, useInfiniteQuery, useMutation } from "@tanstack/react-query"
+
 type InactiveAccount =
   inferRouterOutputs<AppRouter>["admin"]["inactiveAccounts"]["accounts"][number]
 
@@ -30,30 +32,35 @@ export default function InactiveAccountsTab({
   requestedReviewId?: string
   onShowAll?: () => void
 }) {
+  const trpc = useTRPC()
   const { locale } = useI18n()
   const copy = retentionCopy[locale]
-  const utils = trpc.useUtils()
+  const queryClient = useQueryClient()
   const [manualSelection, setManualSelection] = useState<InactiveAccount | null>(null)
   const [targetHandled, setTargetHandled] = useState(false)
   const [deleted, setDeleted] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
   const returnFocus = useRef<HTMLButtonElement | null>(null)
-  const query = trpc.admin.inactiveAccounts.useInfiniteQuery(
-    { limit: 25, ...(requestedReviewId ? { userId: requestedReviewId } : {}) },
-    {
-      getNextPageParam: (page) => page.nextCursor ?? undefined,
-      staleTime: 0,
-      refetchOnMount: "always",
-    },
+  const query = useInfiniteQuery(
+    trpc.admin.inactiveAccounts.infiniteQueryOptions(
+      { limit: 25, ...(requestedReviewId ? { userId: requestedReviewId } : {}) },
+      {
+        getNextPageParam: (page) => page.nextCursor ?? undefined,
+        staleTime: 0,
+        refetchOnMount: "always",
+      },
+    ),
   )
-  const deletion = trpc.admin.deleteInactiveAccount.useMutation({
-    onSuccess: () => {
-      setManualSelection(null)
-      setTargetHandled(true)
-      setDeleted(true)
-      void utils.invalidate()
-    },
-  })
+  const deletion = useMutation(
+    trpc.admin.deleteInactiveAccount.mutationOptions({
+      onSuccess: () => {
+        setManualSelection(null)
+        setTargetHandled(true)
+        setDeleted(true)
+        void queryClient.invalidateQueries(trpc.pathFilter())
+      },
+    }),
+  )
   const accounts = query.data?.pages.flatMap((page) => page.accounts) ?? []
   // A badge is already the user's first action. Wait for a fresh targeted lookup,
   // then offer confirmation directly; cached eligibility must never open it.

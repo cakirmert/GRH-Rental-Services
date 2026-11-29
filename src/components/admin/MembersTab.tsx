@@ -1,9 +1,8 @@
 // src/components/admin/MembersTab.tsx
 "use client"
-
 import React, { useState } from "react"
 import { Role } from "@prisma/client"
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
 import { useI18n } from "@/locales/i18n"
 import { retentionCopy } from "@/locales/retention"
 import { SuperAdminHelp } from "./SuperAdminHelp"
@@ -59,6 +58,8 @@ import {
 } from "lucide-react"
 import { toast } from "@/components/ui/use-toast"
 
+import { useQuery, useMutation } from "@tanstack/react-query"
+
 type RouterOutput = inferRouterOutputs<AppRouter>
 
 type MemberManagementUserInList = RouterOutput["admin"]["memberManagement"]["list"][number]
@@ -68,6 +69,7 @@ export default function MembersTab({
 }: {
   onReviewInactive: (userId: string) => void
 }) {
+  const trpc = useTRPC()
   const { t, locale } = useI18n()
   const { data: session } = useSession()
   const isSuperAdmin = Boolean(session?.user?.isSuperAdmin)
@@ -81,9 +83,11 @@ export default function MembersTab({
     isLoading: isLoadingMembers,
     refetch: refetchMembers,
     error: membersError,
-  } = trpc.admin.memberManagement.list.useQuery(undefined, {
-    initialData: [],
-  })
+  } = useQuery(
+    trpc.admin.memberManagement.list.queryOptions(undefined, {
+      initialData: [],
+    }),
+  )
 
   React.useEffect(() => {
     if (membersError) {
@@ -96,59 +100,67 @@ export default function MembersTab({
     }
   }, [membersError, t])
 
-  const addMemberMutation = trpc.admin.memberManagement.add.useMutation({
-    onSuccess: (data) => {
-      toast({
-        title: t("common.success"),
-        description: t("adminDashboard.members.memberAdded", { email: data.email }),
-      })
-      refetchMembers()
-      setAddMemberEmail("")
-      setIsAddMemberDialogOpen(false)
-    },
-    onError: (error: { message: string }) => {
-      toast({ title: t("common.error"), description: error.message, variant: "destructive" })
-    },
-  })
+  const addMemberMutation = useMutation(
+    trpc.admin.memberManagement.add.mutationOptions({
+      onSuccess: (data) => {
+        toast({
+          title: t("common.success"),
+          description: t("adminDashboard.members.memberAdded", { email: data.email }),
+        })
+        refetchMembers()
+        setAddMemberEmail("")
+        setIsAddMemberDialogOpen(false)
+      },
+      onError: (error: { message: string }) => {
+        toast({ title: t("common.error"), description: error.message, variant: "destructive" })
+      },
+    }),
+  )
 
-  const removeMemberMutation = trpc.admin.memberManagement.remove.useMutation({
-    onSuccess: (data) => {
-      toast({
-        title: t("common.success"),
-        description: t("adminDashboard.members.memberRemoved", { email: data.email }),
-      })
-      refetchMembers()
-    },
-    onError: (error: { message: string }) => {
-      toast({ title: t("common.error"), description: error.message, variant: "destructive" })
-    },
-  })
+  const removeMemberMutation = useMutation(
+    trpc.admin.memberManagement.remove.mutationOptions({
+      onSuccess: (data) => {
+        toast({
+          title: t("common.success"),
+          description: t("adminDashboard.members.memberRemoved", { email: data.email }),
+        })
+        refetchMembers()
+      },
+      onError: (error: { message: string }) => {
+        toast({ title: t("common.error"), description: error.message, variant: "destructive" })
+      },
+    }),
+  )
 
-  const promoteToAdminMutation = trpc.admin.memberManagement.promoteToAdmin.useMutation({
-    onSuccess: (data) => {
-      toast({
-        title: t("common.success"),
-        description: `Promoted ${data.email} to admin.`,
-      })
-      refetchMembers()
-    },
-    onError: (error: { message: string }) => {
-      toast({ title: t("common.error"), description: error.message, variant: "destructive" })
-    },
-  })
+  const promoteToAdminMutation = useMutation(
+    trpc.admin.memberManagement.promoteToAdmin.mutationOptions({
+      onSuccess: (data) => {
+        toast({
+          title: t("common.success"),
+          description: `Promoted ${data.email} to admin.`,
+        })
+        refetchMembers()
+      },
+      onError: (error: { message: string }) => {
+        toast({ title: t("common.error"), description: error.message, variant: "destructive" })
+      },
+    }),
+  )
 
-  const demoteFromAdminMutation = trpc.admin.memberManagement.demoteFromAdmin.useMutation({
-    onSuccess: (data) => {
-      toast({
-        title: t("common.success"),
-        description: `Demoted ${data.email} to rental team.`,
-      })
-      refetchMembers()
-    },
-    onError: (error: { message: string }) => {
-      toast({ title: t("common.error"), description: error.message, variant: "destructive" })
-    },
-  })
+  const demoteFromAdminMutation = useMutation(
+    trpc.admin.memberManagement.demoteFromAdmin.mutationOptions({
+      onSuccess: (data) => {
+        toast({
+          title: t("common.success"),
+          description: `Demoted ${data.email} to rental team.`,
+        })
+        refetchMembers()
+      },
+      onError: (error: { message: string }) => {
+        toast({ title: t("common.error"), description: error.message, variant: "destructive" })
+      },
+    }),
+  )
 
   const handleAddMemberSubmit = () => {
     if (!addMemberEmail.trim() || !/^\S+@\S+\.\S+$/.test(addMemberEmail.trim())) {

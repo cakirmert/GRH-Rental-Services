@@ -1,7 +1,7 @@
 "use client"
 
 import { useCalendar } from "../calendar-provider"
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
 import {
   startOfMonth,
   endOfMonth,
@@ -23,7 +23,10 @@ import { CalendarQueryState } from "../calendar-query-state"
 import { useI18n } from "@/locales/i18n"
 import { berlinContext, formatInBerlin as format } from "@/lib/berlin-time"
 
+import { useQuery } from "@tanstack/react-query"
+
 export function MonthView() {
+  const trpc = useTRPC()
   const { currentDate, selectedDate, setSelectedDate, setCurrentDate, setView } = useCalendar()
   const { t, locale } = useI18n()
   const start = startOfWeek(startOfMonth(currentDate, berlinContext), calendarWeekOptions)
@@ -33,7 +36,7 @@ export function MonthView() {
     isPending,
     isError,
     refetch,
-  } = trpc.bookings.getBookings.useQuery({ start, end })
+  } = useQuery(trpc.bookings.getBookings.queryOptions({ start, end }))
   const days = eachDayOfInterval({ start, end })
   const options = { locale: calendarLocale(locale) }
   if (isPending || isError)

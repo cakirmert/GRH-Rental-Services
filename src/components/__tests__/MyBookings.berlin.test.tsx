@@ -16,10 +16,10 @@ vi.mock("next-auth/react", () => ({
 vi.mock("@/locales/i18n", () => ({ useI18n: () => ({ locale: "en", t: (key: string) => key }) }))
 vi.mock("@/hooks/useMediaQuery", () => ({ useMediaQuery: () => true }))
 vi.mock("@/utils/trpc", () => ({
-  trpc: {
+  useTRPC: () => ({
     bookings: {
       list: {
-        useQuery: () => ({
+        queryOptions: () => ({
           data: [
             {
               id: "booking",
@@ -40,10 +40,15 @@ vi.mock("@/utils/trpc", () => ({
           refetch: vi.fn(),
         }),
       },
-      update: { useMutation: () => ({ mutate: state.update }) },
-      cancel: { useMutation: () => ({ mutate: vi.fn() }) },
+      update: { mutationOptions: () => ({ mutate: state.update }) },
+      cancel: { mutationOptions: () => ({ mutate: vi.fn() }) },
     },
-  },
+  }),
+}))
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useQuery: (result: unknown) => result,
+  useMutation: (result: unknown) => result,
 }))
 vi.mock("@/components/TimeSelect", () => ({
   default: ({

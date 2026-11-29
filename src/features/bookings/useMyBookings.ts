@@ -4,7 +4,7 @@ import { useCurrentAccount } from "@/features/identity/client"
 import { useEffect, useState, useRef, useMemo } from "react"
 import { isPast } from "date-fns"
 import { combineBerlinDateAndTime, formatInBerlin as format } from "@/lib/berlin-time"
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
 import { toast } from "@/components/ui/use-toast"
 import { useI18n } from "@/locales/i18n"
 import { type DateRange } from "react-day-picker"
@@ -17,10 +17,13 @@ import {
   ensureDateObject,
 } from "./booking-policy"
 
+import { useQuery, useMutation } from "@tanstack/react-query"
+
 export function useMyBookings({
   highlightBookingId,
   onGoBackToList,
 }: Pick<MyBookingsFeatureProps, "highlightBookingId" | "onGoBackToList">) {
+  const trpc = useTRPC()
   const { status: sessionStatus } = useCurrentAccount()
   const { t } = useI18n()
 
@@ -50,11 +53,13 @@ export function useMyBookings({
     isLoading,
     error: fetchBookingsError,
     refetch,
-  } = trpc.bookings.list.useQuery(
-    { all: false },
-    {
-      enabled: sessionStatus === "authenticated",
-    },
+  } = useQuery(
+    trpc.bookings.list.queryOptions(
+      { all: false },
+      {
+        enabled: sessionStatus === "authenticated",
+      },
+    ),
   )
 
   const allBookings: BookingFromList[] = useMemo(
@@ -62,9 +67,10 @@ export function useMyBookings({
     [userBookingsData],
   )
   const highlighted = allBookings.find((booking) => booking.id === activeHighlightId)
-  const highlightIsPast = highlighted && (
-    FINISHED_BOOKING_STATUSES.includes(highlighted.status) || isPast(ensureDateObject(highlighted.endDate))
-  )
+  const highlightIsPast =
+    highlighted &&
+    (FINISHED_BOOKING_STATUSES.includes(highlighted.status) ||
+      isPast(ensureDateObject(highlighted.endDate)))
   const currentFilters = filters?.highlightId === activeHighlightId ? filters : null
   const timeFilter = currentFilters?.time ?? (highlightIsPast ? "past" : "upcoming")
   const activeTab = currentFilters?.status ?? "all"
@@ -206,41 +212,45 @@ export function useMyBookings({
     return true
   }
 
-  const updateBookingMutation = trpc.bookings.update.useMutation({
-    onSuccess: (data) => {
-      refetch()
-      setShowEditDialog(false)
-      toast({
-        title: t("myBookings.editSuccessTitle"),
-        description:
-          data.status === BookingStatus.REQUESTED
-            ? t("myBookings.editSuccessReRequestedDesc", {
-                defaultValue: "Booking updated and re-submitted for approval.",
-              })
-            : t("myBookings.editSuccessDescription"),
-      })
-    },
-    onError: (error) => setEditError(error.message || t("myBookings.editErrorDefault")),
-    onSettled: () => setIsSubmitting(false),
-  })
+  const updateBookingMutation = useMutation(
+    trpc.bookings.update.mutationOptions({
+      onSuccess: (data) => {
+        refetch()
+        setShowEditDialog(false)
+        toast({
+          title: t("myBookings.editSuccessTitle"),
+          description:
+            data.status === BookingStatus.REQUESTED
+              ? t("myBookings.editSuccessReRequestedDesc", {
+                  defaultValue: "Booking updated and re-submitted for approval.",
+                })
+              : t("myBookings.editSuccessDescription"),
+        })
+      },
+      onError: (error) => setEditError(error.message || t("myBookings.editErrorDefault")),
+      onSettled: () => setIsSubmitting(false),
+    }),
+  )
 
-  const cancelBookingMutation = trpc.bookings.cancel.useMutation({
-    onSuccess: () => {
-      refetch()
-      setShowCancelDialog(false)
-      toast({
-        title: t("myBookings.cancelSuccessTitle"),
-        description: t("myBookings.cancelSuccessDescription"),
-      })
-    },
-    onError: (err) => {
-      toast({
-        title: t("errors.title"),
-        description: err.message || t("errors.unexpected"),
-        variant: "destructive",
-      })
-    },
-  })
+  const cancelBookingMutation = useMutation(
+    trpc.bookings.cancel.mutationOptions({
+      onSuccess: () => {
+        refetch()
+        setShowCancelDialog(false)
+        toast({
+          title: t("myBookings.cancelSuccessTitle"),
+          description: t("myBookings.cancelSuccessDescription"),
+        })
+      },
+      onError: (err) => {
+        toast({
+          title: t("errors.title"),
+          description: err.message || t("errors.unexpected"),
+          variant: "destructive",
+        })
+      },
+    }),
+  )
 
   const handleUpdateBooking = async () => {
     if (!selectedBooking || !validateEditForm()) return

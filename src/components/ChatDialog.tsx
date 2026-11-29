@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { ArrowLeft, Send, Check } from "lucide-react"
 import clsx from "clsx"
 import { useCurrentAccount } from "@/features/identity/client"
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
 import {
   formatChatMessageDate,
   formatChatMessageTime,
@@ -18,6 +18,8 @@ import { toast } from "@/components/ui/use-toast"
 import { Fragment, useRef, useEffect, useMemo, useState } from "react"
 import { Spinner } from "@/components/ui/spinner"
 
+import { useQueryClient, useInfiniteQuery, useMutation } from "@tanstack/react-query"
+
 interface Props {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -26,6 +28,7 @@ interface Props {
 }
 
 export default function ChatDialog({ open, onOpenChange, bookingId, itemTitle }: Props) {
+  const trpc = useTRPC()
   // ─────── Hooks run unconditionally ───────
   const { user, status } = useCurrentAccount()
   const meId = user?.id
@@ -35,30 +38,34 @@ export default function ChatDialog({ open, onOpenChange, bookingId, itemTitle }:
   const [body, setBody] = useState("")
   const canRead = open && !!bookingId && status === "authenticated"
 
-  const utils = trpc.useUtils()
-  const msgsQry = trpc.chat.list.useInfiniteQuery(
-    { bookingId: bookingId!, limit: 30 },
-    {
-      enabled: canRead,
-      getNextPageParam: (d) => d.nextCursor,
-      refetchInterval: 3000,
-    },
+  const queryClient = useQueryClient()
+  const msgsQry = useInfiniteQuery(
+    trpc.chat.list.infiniteQueryOptions(
+      { bookingId: bookingId!, limit: 30 },
+      {
+        enabled: canRead,
+        getNextPageParam: (d) => d.nextCursor,
+        refetchInterval: 3000,
+      },
+    ),
   )
 
-  const sendMut = trpc.chat.send.useMutation({
-    onSuccess: () => {
-      setBody("")
-      utils.chat.list.invalidate({ bookingId: bookingId! })
-    },
-    onError: (err) =>
-      toast({
-        title: t("common.error"),
-        description: err.message,
-        variant: "destructive",
-      }),
-  })
+  const sendMut = useMutation(
+    trpc.chat.send.mutationOptions({
+      onSuccess: () => {
+        setBody("")
+        queryClient.invalidateQueries(trpc.chat.list.infiniteQueryFilter({ bookingId: bookingId! }))
+      },
+      onError: (err) =>
+        toast({
+          title: t("common.error"),
+          description: err.message,
+          variant: "destructive",
+        }),
+    }),
+  )
 
-  const markMut = trpc.chat.markRead.useMutation()
+  const markMut = useMutation(trpc.chat.markRead.mutationOptions())
   const unavailable =
     status === "unauthenticated" ||
     ["UNAUTHORIZED", "FORBIDDEN", "NOT_FOUND"].includes(msgsQry.error?.data?.code ?? "")

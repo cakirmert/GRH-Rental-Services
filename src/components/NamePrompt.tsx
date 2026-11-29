@@ -22,7 +22,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Separator } from "@/components/ui/separator"
 import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
 import { useI18n } from "@/locales/i18n"
 import { Key, Plus, Trash2, Shield, Fingerprint, X, Bell, BellOff } from "lucide-react"
 import { toast } from "@/components/ui/use-toast"
@@ -31,6 +31,8 @@ import { Spinner } from "@/components/ui/spinner"
 import { isPasskeySupported } from "@/lib/webauthnUtils"
 import type { NamePromptSection } from "@/types/view"
 import { BERLIN_TIME_ZONE } from "@/lib/berlin-time"
+
+import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query"
 
 type NamePromptProps = {
   open: boolean
@@ -65,6 +67,7 @@ function AccountSettings({
   session: NonNullable<ReturnType<typeof useSession>["data"]>
   update: ReturnType<typeof useSession>["update"]
 }) {
+  const trpc = useTRPC()
   const { t } = useI18n()
   const passkeySigninOnly = process.env.NEXT_PUBLIC_PASSKEY_SIGNIN_ONLY === "true"
   const [name, setName] = useState(session.user.name ?? "")
@@ -94,93 +97,105 @@ function AccountSettings({
     noBrowserCapabilities,
   )
   const [pushLoading, setPushLoading] = useState(false)
-  const utils = trpc.useUtils()
-  const { data: userPreferences } = trpc.user.getPreferences.useQuery(undefined, {
-    refetchOnWindowFocus: false,
-    enabled: isRentalTeam,
-  })
+  const queryClient = useQueryClient()
+  const { data: userPreferences } = useQuery(
+    trpc.user.getPreferences.queryOptions(undefined, {
+      refetchOnWindowFocus: false,
+      enabled: isRentalTeam,
+    }),
+  )
   const [emailBookingDraft, setEmailBookingDraft] = useState<boolean | null>(null)
   const emailBookingEnabled =
     emailBookingDraft ?? userPreferences?.emailBookingNotifications ?? true
-  const updateName = trpc.user.updateName.useMutation({
-    onSuccess: async () => {
-      if (!active.current) return
-      await update()
-      toast({
-        title: t("profile.updateSuccess"),
-        description: t("profile.nameUpdated"),
-      })
-    },
-    onError: (error) => {
-      toast({
-        title: t("common.error"),
-        description: error.message,
-        variant: "destructive",
-      })
-    },
-  })
+  const updateName = useMutation(
+    trpc.user.updateName.mutationOptions({
+      onSuccess: async () => {
+        if (!active.current) return
+        await update()
+        toast({
+          title: t("profile.updateSuccess"),
+          description: t("profile.nameUpdated"),
+        })
+      },
+      onError: (error) => {
+        toast({
+          title: t("common.error"),
+          description: error.message,
+          variant: "destructive",
+        })
+      },
+    }),
+  )
 
-  const selfDemoteMutation = trpc.user.selfDemote.useMutation({
-    onSuccess: async () => {
-      toast({
-        title: t("common.success"),
-        description: "You have successfully stepped down.",
-      })
-      window.location.reload()
-    },
-    onError: (error) => {
-      toast({
-        title: t("common.error"),
-        description: error.message || "Failed to step down.",
-        variant: "destructive",
-      })
-    },
-  })
+  const selfDemoteMutation = useMutation(
+    trpc.user.selfDemote.mutationOptions({
+      onSuccess: async () => {
+        toast({
+          title: t("common.success"),
+          description: "You have successfully stepped down.",
+        })
+        window.location.reload()
+      },
+      onError: (error) => {
+        toast({
+          title: t("common.error"),
+          description: error.message || "Failed to step down.",
+          variant: "destructive",
+        })
+      },
+    }),
+  )
   // Fetch user's passkeys from the backend
-  const { data: userPasskeys = [], refetch: refetchPasskeys } = trpc.user.getPasskeys.useQuery()
+  const { data: userPasskeys = [], refetch: refetchPasskeys } = useQuery(
+    trpc.user.getPasskeys.queryOptions(),
+  )
 
   // Passkey registration mutations
-  const registerOptions = trpc.webauthn.registerOptions.useMutation()
-  const registerFinish = trpc.webauthn.register.useMutation()
+  const registerOptions = useMutation(trpc.webauthn.registerOptions.mutationOptions())
+  const registerFinish = useMutation(trpc.webauthn.register.mutationOptions())
 
   // Delete passkey mutation
-  const deletePasskeyMutation = trpc.user.deletePasskey.useMutation({
-    onSuccess: () => {
-      refetchPasskeys()
-      toast({
-        title: t("security.passkeyDeleted"),
-        description: t("security.passkeyDeletedDesc"),
-      })
-    },
-    onError: (error) => {
-      toast({
-        title: t("common.error"),
-        description: error.message,
-        variant: "destructive",
-      })
-    },
-  })
-  const updatePreferences = trpc.user.updatePreferences.useMutation({
-    onSuccess: (data) => {
-      if (!active.current) return
-      utils.user.getPreferences.setData(undefined, data)
-      setEmailBookingDraft(null)
-      toast({
-        title: data.emailBookingNotifications
-          ? t("security.bookingEmailsEnabledToast")
-          : t("security.bookingEmailsDisabledToast"),
-      })
-    },
-    onError: (error) => {
-      if (!active.current) return
-      setEmailBookingDraft(null)
-      toast({
-        title: t("common.error"),
-        description: error.message,
-        variant: "destructive",
-      })
-    },
-  })
+  const deletePasskeyMutation = useMutation(
+    trpc.user.deletePasskey.mutationOptions({
+      onSuccess: () => {
+        refetchPasskeys()
+        toast({
+          title: t("security.passkeyDeleted"),
+          description: t("security.passkeyDeletedDesc"),
+        })
+      },
+      onError: (error) => {
+        toast({
+          title: t("common.error"),
+          description: error.message,
+          variant: "destructive",
+        })
+      },
+    }),
+  )
+  const updatePreferences = useMutation(
+    trpc.user.updatePreferences.mutationOptions({
+      onSuccess: (data) => {
+        if (!active.current) return
+        queryClient.setQueryData(trpc.user.getPreferences.queryKey(), data)
+        setEmailBookingDraft(null)
+        toast({
+          title: data.emailBookingNotifications
+            ? t("security.bookingEmailsEnabledToast")
+            : t("security.bookingEmailsDisabledToast"),
+        })
+      },
+      onError: (error) => {
+        if (!active.current) return
+        setEmailBookingDraft(null)
+        toast({
+          title: t("common.error"),
+          description: error.message,
+          variant: "destructive",
+        })
+      },
+    }),
+  )
   const passkeySectionRef = useRef<HTMLDivElement | null>(null)
 
   // Check push notification support and subscription
@@ -264,16 +279,18 @@ function AccountSettings({
     deletePasskeyMutation.mutate({ credentialId: passkeyId })
   }
 
-  const deleteAccount = trpc.user.deleteAccount.useMutation({
-    onSuccess: () => signOut(),
-    onError: (error) => {
-      toast({
-        title: t("common.error"),
-        description: error.message,
-        variant: "destructive",
-      })
-    },
-  })
+  const deleteAccount = useMutation(
+    trpc.user.deleteAccount.mutationOptions({
+      onSuccess: () => signOut(),
+      onError: (error) => {
+        toast({
+          title: t("common.error"),
+          description: error.message,
+          variant: "destructive",
+        })
+      },
+    }),
+  )
   const formatDate = (date: Date) => {
     return new Intl.DateTimeFormat("en", {
       timeZone: BERLIN_TIME_ZONE,

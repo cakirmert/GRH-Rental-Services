@@ -15,11 +15,17 @@ const state = vi.hoisted(() => ({
   }>,
 }))
 vi.mock("@/utils/trpc", () => ({
-  trpc: {
+  useTRPC: () => ({
     bookings: {
-      availability: { useQuery: () => ({ data: state.intervals, isLoading: false, error: null }) },
+      availability: {
+        queryOptions: () => ({ data: state.intervals, isLoading: false, error: null }),
+      },
     },
-  },
+  }),
+}))
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useQuery: (result: unknown) => result,
 }))
 vi.mock("@/locales/i18n", () => ({
   useI18n: () => ({

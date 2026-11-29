@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { trpc, trpcClient } from "@/utils/trpc"
+import { TRPCProvider, trpcClient } from "@/utils/trpc"
 import { IdentityProvider, useCurrentAccount } from "@/features/identity/client"
 import RefreshSessionBoundary from "@/features/identity/RefreshSessionBoundary"
 import type { IdentitySession } from "@/features/identity/types"
@@ -32,16 +32,16 @@ function QueryScope({ children }: { children: ReactNode }) {
   )
 
   return (
-    <trpc.Provider client={trpcClient} queryClient={queryClient}>
-      <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={queryClient}>
+      <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
         <AuthModalProvider>
           <NamePromptProvider>
             {children}
             <Toaster />
           </NamePromptProvider>
         </AuthModalProvider>
-      </QueryClientProvider>
-    </trpc.Provider>
+      </TRPCProvider>
+    </QueryClientProvider>
   )
 }
 

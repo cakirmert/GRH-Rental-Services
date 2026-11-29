@@ -8,7 +8,7 @@ import { combineBerlinDateAndTime, formatInBerlin as format, toBerlinDate } from
 import { useI18n } from "@/locales/i18n"
 import { toast } from "@/components/ui/use-toast"
 import { type DateRange } from "react-day-picker"
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
 import type { BookingRequestProps } from "./types"
 import {
   type BookingFormValues,
@@ -24,7 +24,10 @@ import {
   isToday,
 } from "./booking-request-policy"
 
+import { useMutation } from "@tanstack/react-query"
+
 export function useBookingRequest(props: BookingRequestProps) {
+  const trpc = useTRPC()
   const { t } = useI18n()
   const { item, session, authStatus, currentLocale, onBookingSuccess } = props
   const active = useRef(true)
@@ -102,31 +105,33 @@ export function useBookingRequest(props: BookingRequestProps) {
     },
     [t],
   )
-  const bookingMutation = trpc.bookings.create.useMutation({
-    onSuccess(data) {
-      if (!active.current) return
-      form.reset(emptyBookingValues)
+  const bookingMutation = useMutation(
+    trpc.bookings.create.mutationOptions({
+      onSuccess(data) {
+        if (!active.current) return
+        form.reset(emptyBookingValues)
 
-      onBookingSuccess(data.id)
-      toast({
-        title: t("bookingSuccess.title"),
-        description: t("bookingSuccess.description", { itemName: item.name }),
-      })
-    },
-    onError(err) {
-      if (!active.current) return
-      setFormError(err.message || t("errors.bookingFailed"))
-      toast({
-        title: t("errors.title"),
-        description: err.message || t("errors.unexpected"),
-        variant: "destructive",
-      })
-    },
-    onSettled() {
-      if (!active.current) return
-      setSubmittingBooking(false)
-    },
-  })
+        onBookingSuccess(data.id)
+        toast({
+          title: t("bookingSuccess.title"),
+          description: t("bookingSuccess.description", { itemName: item.name }),
+        })
+      },
+      onError(err) {
+        if (!active.current) return
+        setFormError(err.message || t("errors.bookingFailed"))
+        toast({
+          title: t("errors.title"),
+          description: err.message || t("errors.unexpected"),
+          variant: "destructive",
+        })
+      },
+      onSettled() {
+        if (!active.current) return
+        setSubmittingBooking(false)
+      },
+    }),
+  )
 
   const validateBookingForm = (): boolean => {
     setFormError(null)

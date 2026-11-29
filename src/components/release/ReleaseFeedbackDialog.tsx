@@ -17,8 +17,10 @@ import { useRelease } from "@/contexts/ReleaseContext"
 import { useI18n } from "@/locales/i18n"
 import { releaseCopy } from "@/locales/release"
 import { RELEASE_ID, type ReleaseMode } from "@/constants/release"
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
 import { BERLIN_TIME_ZONE } from "@/lib/berlin-time"
+
+import { useQueryClient, useMutation, useQuery } from "@tanstack/react-query"
 
 type Sentiment = "good" | "mixed" | "problem"
 type InitialFeedback = { sentiment: string; interfaceMode: string; message: string | null } | null
@@ -78,12 +80,13 @@ function ClassicReasonPanel({ onClose }: { onClose: () => void }) {
 }
 
 function ClassicReasonForm({ userId, onClose }: { userId: string; onClose: () => void }) {
+  const trpc = useTRPC()
   const { setMode } = useRelease()
   const { locale } = useI18n()
   const copy = releaseCopy[locale]
   const [reason, setReason] = useState("")
-  const utils = trpc.useUtils()
-  const submit = trpc.releaseFeedback.submit.useMutation()
+  const queryClient = useQueryClient()
+  const submit = useMutation(trpc.releaseFeedback.submit.mutationOptions())
   const switchToClassic = () => {
     setMode("classic")
     onClose()
@@ -97,8 +100,12 @@ function ClassicReasonForm({ userId, onClose }: { userId: string; onClose: () =>
       {
         // Per-call callbacks stop when this keyed form unmounts (including account changes).
         onSuccess: () => {
-          void utils.releaseFeedback.getMine.invalidate({ releaseId: RELEASE_ID, userId })
-          void utils.releaseFeedback.summary.invalidate({ releaseId: RELEASE_ID })
+          void queryClient.invalidateQueries(
+            trpc.releaseFeedback.getMine.queryFilter({ releaseId: RELEASE_ID, userId }),
+          )
+          void queryClient.invalidateQueries(
+            trpc.releaseFeedback.summary.queryFilter({ releaseId: RELEASE_ID }),
+          )
           switchToClassic()
         },
       },
@@ -148,6 +155,7 @@ function ClassicReasonForm({ userId, onClose }: { userId: string; onClose: () =>
 }
 
 function FeedbackPanel({ onClose }: { onClose: () => void }) {
+  const trpc = useTRPC()
   const { data: session, status } = useSession()
   const { openAuthModal } = useAuthModal()
   const { locale } = useI18n()
@@ -155,14 +163,16 @@ function FeedbackPanel({ onClose }: { onClose: () => void }) {
   const userId = session?.user?.id ?? ""
   const signedIn = Boolean(userId)
   const canGiveFeedback = session?.user?.role === "RENTAL" || session?.user?.role === "ADMIN"
-  const query = trpc.releaseFeedback.getMine.useQuery(
-    { releaseId: RELEASE_ID, userId },
-    {
-      enabled: signedIn && canGiveFeedback,
-      refetchOnMount: "always",
-      refetchOnWindowFocus: false,
-      refetchOnReconnect: false,
-    },
+  const query = useQuery(
+    trpc.releaseFeedback.getMine.queryOptions(
+      { releaseId: RELEASE_ID, userId },
+      {
+        enabled: signedIn && canGiveFeedback,
+        refetchOnMount: "always",
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
+      },
+    ),
   )
   // Fetch once on opening before initializing editable state; later refetches must
   // not reset a draft. Account identity is part of the server-validated cache key.
@@ -206,6 +216,7 @@ function FeedbackForm({
   userId: string
   onClose: () => void
 }) {
+  const trpc = useTRPC()
   const { mode } = useRelease()
   const { locale } = useI18n()
   const copy = releaseCopy[locale]
@@ -217,14 +228,20 @@ function FeedbackForm({
   )
   const [message, setMessage] = useState(initial?.message ?? "")
   const [saved, setSaved] = useState(false)
-  const utils = trpc.useUtils()
-  const submit = trpc.releaseFeedback.submit.useMutation({
-    onSuccess: () => {
-      setSaved(true)
-      void utils.releaseFeedback.getMine.invalidate({ releaseId: RELEASE_ID, userId })
-      void utils.releaseFeedback.summary.invalidate({ releaseId: RELEASE_ID })
-    },
-  })
+  const queryClient = useQueryClient()
+  const submit = useMutation(
+    trpc.releaseFeedback.submit.mutationOptions({
+      onSuccess: () => {
+        setSaved(true)
+        void queryClient.invalidateQueries(
+          trpc.releaseFeedback.getMine.queryFilter({ releaseId: RELEASE_ID, userId }),
+        )
+        void queryClient.invalidateQueries(
+          trpc.releaseFeedback.summary.queryFilter({ releaseId: RELEASE_ID }),
+        )
+      },
+    }),
+  )
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
     if (!sentiment) return
@@ -315,13 +332,13 @@ function FeedbackForm({
 }
 
 function ReviewPanel() {
+  const trpc = useTRPC()
   const { data: session } = useSession()
   const { locale, t } = useI18n()
   const copy = releaseCopy[locale]
   const isAdmin = session?.user?.role === "ADMIN"
-  const query = trpc.releaseFeedback.summary.useQuery(
-    { releaseId: RELEASE_ID },
-    { enabled: isAdmin },
+  const query = useQuery(
+    trpc.releaseFeedback.summary.queryOptions({ releaseId: RELEASE_ID }, { enabled: isAdmin }),
   )
   if (!isAdmin) return <p>{t("notAuthorized.adminMessage")}</p>
   if (query.isPending) return <p role="status">{copy.loading}</p>

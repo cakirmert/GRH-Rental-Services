@@ -21,7 +21,7 @@ import { signIn, useSession } from "next-auth/react"
 import { toast } from "@/components/ui/use-toast"
 import { useRouter } from "next/navigation"
 import { Fingerprint, Loader2 } from "lucide-react"
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
 import { startAuthentication } from "@simplewebauthn/browser-v14"
 import type { AuthenticationResponseJSON } from "@simplewebauthn/server-v14"
 import { TRPCClientError } from "@trpc/client"
@@ -29,9 +29,12 @@ import { isPasskeySupported } from "@/lib/webauthnUtils"
 
 import type { AuthModalView, AuthModalContextType } from "@/types/auth"
 
+import { useMutation } from "@tanstack/react-query"
+
 const AuthModalContext = createContext<AuthModalContextType | undefined>(undefined)
 
 export const AuthModalProvider = ({ children }: { children: ReactNode }) => {
+  const trpc = useTRPC()
   const [authModalOpen, setAuthModalOpen] = useState(false)
   const [authModalView, setAuthModalView] = useState<AuthModalView>("email")
   const [email, setEmail] = useState("")
@@ -179,8 +182,8 @@ export const AuthModalProvider = ({ children }: { children: ReactNode }) => {
     }
   }
   // tRPC mutations for passkey authentication
-  const passkeyLoginOptions = trpc.webauthn.loginOptions.useMutation()
-  const passkeyLogin = trpc.webauthn.login.useMutation()
+  const passkeyLoginOptions = useMutation(trpc.webauthn.loginOptions.mutationOptions())
+  const passkeyLogin = useMutation(trpc.webauthn.login.mutationOptions())
 
   const handlePasskeyLogin = async () => {
     setIsPasskeyLoading(true)

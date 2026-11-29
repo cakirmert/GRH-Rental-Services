@@ -1,7 +1,7 @@
 "use client"
 
 import { useCalendar } from "../../calendar-provider"
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
 import {
   startOfMonth,
   endOfMonth,
@@ -16,11 +16,14 @@ import { CalendarQueryState } from "../../calendar-query-state"
 import { bookingsForDay, calendarWeekOptions, isCalendarToday } from "../../calendar-utils"
 import { berlinContext, formatInBerlin as format } from "@/lib/berlin-time"
 
+import { useQuery } from "@tanstack/react-query"
+
 /**
  * Calendar month view component displaying bookings in a traditional calendar grid
  * @returns Month view calendar component
  */
 export function MonthView() {
+  const trpc = useTRPC()
   const { currentDate, setSelectedDate } = useCalendar()
   const calendarStart = startOfWeek(startOfMonth(currentDate, berlinContext), calendarWeekOptions)
   const calendarEnd = endOfWeek(endOfMonth(currentDate, berlinContext), calendarWeekOptions)
@@ -29,10 +32,12 @@ export function MonthView() {
     isPending,
     isError,
     refetch,
-  } = trpc.bookings.getBookings.useQuery({
-    start: calendarStart,
-    end: calendarEnd,
-  })
+  } = useQuery(
+    trpc.bookings.getBookings.queryOptions({
+      start: calendarStart,
+      end: calendarEnd,
+    }),
+  )
 
   const days = eachDayOfInterval({ start: calendarStart, end: calendarEnd })
 

@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
 import { useI18n } from "@/locales/i18n"
 import { isSameDay } from "date-fns"
 import type { CalendarBooking } from "./types"
@@ -21,6 +21,8 @@ import { BookingStatus, ItemType } from "@prisma/client"
 import { CalendarDays, Users, Package2, Tag as GameIcon, Info, Loader2 } from "lucide-react"
 import { getAdminBlockReason, isAdminBlockBooking } from "@/utils/adminBlock"
 import { formatBerlinDateTime, formatInBerlin as format, toBerlinDate } from "@/lib/berlin-time"
+
+import { useQueryClient, useMutation } from "@tanstack/react-query"
 
 const statusColors: Record<BookingStatus, string> = {
   REQUESTED: "bg-status-requested text-status-requested-foreground",
@@ -53,33 +55,42 @@ export function BookingDialog() {
 }
 
 function BookingDetails({ booking }: { booking: CalendarBooking }) {
+  const trpc = useTRPC()
   const { setSelectedBooking } = useCalendar()
   const { t, locale } = useI18n()
-  const trpcUtils = trpc.useUtils()
+  const queryClient = useQueryClient()
   const [blockAction, setBlockAction] = useState<"occurrence" | "series" | null>(null)
 
   function blockChanged() {
     setSelectedBooking(null)
-    void trpcUtils.bookings.getBookings.invalidate()
-    void trpcUtils.bookings.listForRentalTeam.invalidate()
-    void trpcUtils.bookings.availability.invalidate()
+    void queryClient.invalidateQueries(trpc.bookings.getBookings.pathFilter())
+    void queryClient.invalidateQueries(trpc.bookings.listForRentalTeam.pathFilter())
+    void queryClient.invalidateQueries(trpc.bookings.availability.pathFilter())
   }
 
-  const cancelOccurrence = trpc.bookings.cancelBlockOccurrence.useMutation({
-    onSuccess: blockChanged,
-  })
-  const stopSeries = trpc.bookings.stopBlockSeries.useMutation({ onSuccess: blockChanged })
+  const cancelOccurrence = useMutation(
+    trpc.bookings.cancelBlockOccurrence.mutationOptions({
+      onSuccess: blockChanged,
+    }),
+  )
+  const stopSeries = useMutation(
+    trpc.bookings.stopBlockSeries.mutationOptions({ onSuccess: blockChanged }),
+  )
 
-  const updateMutation = trpc.bookings.updateBookingStatusByTeam.useMutation({
-    onSuccess: () => {
-      setSelectedBooking(null)
-      trpcUtils.bookings.getBookings.invalidate()
-      trpcUtils.bookings.listForRentalTeam.invalidate()
-    },
-  })
-  const cancelBlockMutation = trpc.bookings.cancel.useMutation({
-    onSuccess: blockChanged,
-  })
+  const updateMutation = useMutation(
+    trpc.bookings.updateBookingStatusByTeam.mutationOptions({
+      onSuccess: () => {
+        setSelectedBooking(null)
+        queryClient.invalidateQueries(trpc.bookings.getBookings.pathFilter())
+        queryClient.invalidateQueries(trpc.bookings.listForRentalTeam.pathFilter())
+      },
+    }),
+  )
+  const cancelBlockMutation = useMutation(
+    trpc.bookings.cancel.mutationOptions({
+      onSuccess: blockChanged,
+    }),
+  )
 
   const now = toBerlinDate()
   const startTime = toBerlinDate(booking.startDate)

@@ -19,25 +19,33 @@ vi.mock("next-auth/react", () => ({
   }),
 }))
 vi.mock("@/utils/trpc", () => ({
-  trpc: {
-    useUtils: () => ({ invalidate: vi.fn() }),
+  useTRPC: () => ({
+    pathFilter: () => ({}),
+
     admin: {
-      dashboardStats: { useQuery: mocks.stats },
-      inactiveAccounts: { useInfiniteQuery: mocks.accounts },
+      dashboardStats: { queryOptions: mocks.stats },
+      inactiveAccounts: { infiniteQueryOptions: mocks.accounts },
       deleteInactiveAccount: {
-        useMutation: () => ({ mutate: mocks.deleteAccount, reset: vi.fn(), isPending: false }),
+        mutationOptions: () => ({ mutate: mocks.deleteAccount, reset: vi.fn(), isPending: false }),
       },
       memberManagement: {
-        list: { useQuery: mocks.members },
+        list: { queryOptions: mocks.members },
         ...Object.fromEntries(
           ["add", "remove", "promoteToAdmin", "demoteFromAdmin"].map((name) => [
             name,
-            { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
+            { mutationOptions: () => ({ mutate: vi.fn(), isPending: false }) },
           ]),
         ),
       },
     },
-  },
+  }),
+}))
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useQuery: (result: unknown) => result,
+  useMutation: (result: unknown) => result,
+  useInfiniteQuery: (result: unknown) => result,
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }))
 vi.mock("@/components/ui/use-toast", () => ({ toast: vi.fn() }))
 vi.mock("../admin/ProfilesTab", () => ({ default: () => <p>Profiles view</p> }))

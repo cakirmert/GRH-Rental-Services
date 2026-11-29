@@ -4,20 +4,25 @@ import { addDays, startOfDay } from "date-fns"
 import { useCalendar } from "../calendar-provider"
 import { CalendarQueryState } from "../calendar-query-state"
 import { TimeGrid } from "./time-grid"
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
 import { berlinContext } from "@/lib/berlin-time"
 
+import { useQuery } from "@tanstack/react-query"
+
 export function DayView() {
+  const trpc = useTRPC()
   const { currentDate } = useCalendar()
   const {
     data: bookings = [],
     isPending,
     isError,
     refetch,
-  } = trpc.bookings.getBookings.useQuery({
-    start: startOfDay(currentDate, berlinContext),
-    end: addDays(startOfDay(currentDate, berlinContext), 1, berlinContext),
-  })
+  } = useQuery(
+    trpc.bookings.getBookings.queryOptions({
+      start: startOfDay(currentDate, berlinContext),
+      end: addDays(startOfDay(currentDate, berlinContext), 1, berlinContext),
+    }),
+  )
   if (isPending || isError)
     return (
       <CalendarQueryState

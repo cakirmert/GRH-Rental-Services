@@ -1,7 +1,7 @@
 "use client"
 
 import { Bell, X } from "lucide-react"
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
 import { useNotifications } from "@/hooks/useNotifications"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
@@ -15,31 +15,40 @@ import { useChat } from "@/features/chat/ChatProvider"
 import { useRouter } from "next/navigation"
 import { useI18n } from "@/locales/i18n"
 
+import { useQueryClient, useMutation } from "@tanstack/react-query"
+
 export default function NotificationBell() {
+  const trpc = useTRPC()
   const { t } = useI18n()
   const { data: notifications = [], refetch, isLoading, isFetching } = useNotifications()
-  const utils = trpc.useUtils()
-  const markRead = trpc.notifications.markRead.useMutation({
-    onSuccess: (_, { id }) => {
-      utils.notifications.getAll.setData(
-        undefined,
-        (data) => data?.map((n) => (n.id === id ? { ...n, read: true } : n)) ?? [],
-      )
-    },
-  })
-  const deleteNotif = trpc.notifications.delete.useMutation({
-    onSuccess: (_, { id }) => {
-      utils.notifications.getAll.setData(
-        undefined,
-        (data) => data?.filter((n) => n.id !== id) ?? [],
-      )
-    },
-  })
-  const clearAll = trpc.notifications.clearAll.useMutation({
-    onSuccess: () => {
-      utils.notifications.getAll.setData(undefined, [])
-    },
-  })
+  const queryClient = useQueryClient()
+  const markRead = useMutation(
+    trpc.notifications.markRead.mutationOptions({
+      onSuccess: (_, { id }) => {
+        queryClient.setQueryData(
+          trpc.notifications.getAll.queryKey(),
+          (data) => data?.map((n) => (n.id === id ? { ...n, read: true } : n)) ?? [],
+        )
+      },
+    }),
+  )
+  const deleteNotif = useMutation(
+    trpc.notifications.delete.mutationOptions({
+      onSuccess: (_, { id }) => {
+        queryClient.setQueryData(
+          trpc.notifications.getAll.queryKey(),
+          (data) => data?.filter((n) => n.id !== id) ?? [],
+        )
+      },
+    }),
+  )
+  const clearAll = useMutation(
+    trpc.notifications.clearAll.mutationOptions({
+      onSuccess: () => {
+        queryClient.setQueryData(trpc.notifications.getAll.queryKey(), [])
+      },
+    }),
+  )
   const unread = notifications.filter((n) => !n.read).length
   const { openChat } = useChat()
   const router = useRouter()

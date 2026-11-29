@@ -34,19 +34,19 @@ vi.mock("@simplewebauthn/browser-v14", () => ({ startRegistration: mocks.registr
 vi.mock("@/lib/webauthnUtils", () => ({ isPasskeySupported: () => mocks.supported }))
 vi.mock("@/utils/trpc", () => {
   const endpoint = (path: string) => ({
-    useQuery: () => {
+    queryKey: () => [path],
+    queryOptions: () => {
       mocks.queries(path)
       return { data: path === "getPreferences" ? mocks.preferences : [], refetch: mocks.refetch }
     },
-    useMutation: (callbacks: Record<string, (...args: any[]) => unknown> = {}) => {
+    mutationOptions: (callbacks: Record<string, (...args: any[]) => unknown> = {}) => {
       mocks.callbacks[path] = callbacks
       const mutate = (mocks.mutations[path] ??= vi.fn())
       return { mutate, mutateAsync: mutate, isPending: false }
     },
   })
   return {
-    trpc: {
-      useUtils: () => ({ user: { getPreferences: { setData: mocks.setData } } }),
+    useTRPC: () => ({
       user: Object.fromEntries(
         [
           "getPreferences",
@@ -59,9 +59,15 @@ vi.mock("@/utils/trpc", () => {
         ].map((name) => [name, endpoint(name)]),
       ),
       webauthn: { registerOptions: endpoint("registerOptions"), register: endpoint("register") },
-    },
+    }),
   }
 })
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useQuery: (result: unknown) => result,
+  useMutation: (result: unknown) => result,
+  useQueryClient: () => ({ setQueryData: mocks.setData }),
+}))
 
 const onOpenChange = vi.fn()
 const prompt = (open = true) => <NamePrompt open={open} onOpenChange={onOpenChange} />
@@ -163,7 +169,9 @@ describe("account settings state", () => {
     await act(async () => {
       mocks.callbacks.updatePreferences.onSuccess({ emailBookingNotifications: true })
     })
-    expect(mocks.setData).toHaveBeenCalledWith(undefined, { emailBookingNotifications: true })
+    expect(mocks.setData).toHaveBeenCalledWith(["getPreferences"], {
+      emailBookingNotifications: true,
+    })
     expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true")
   })
 
