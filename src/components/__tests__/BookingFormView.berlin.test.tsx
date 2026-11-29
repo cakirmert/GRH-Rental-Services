@@ -16,15 +16,19 @@ const state = vi.hoisted(() => ({
     undefined | { disabled: (date: Date) => boolean; selected?: DateRange },
 }))
 vi.mock("@/utils/trpc", () => ({
-  trpc: {
+  useTRPC: () => ({
     bookings: {
       create: {
-        useMutation: (handlers: typeof state.mutationHandlers) => {
-          state.mutationHandlers = handlers
-          return { mutate: state.mutate }
-        },
+        mutationOptions: () => ({ mutate: state.mutate }),
       },
     },
+  }),
+}))
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useMutation: (result: typeof state.mutationHandlers & { mutate: typeof state.mutate }) => {
+    state.mutationHandlers = result
+    return result
   },
 }))
 vi.mock("@/locales/i18n", () => ({

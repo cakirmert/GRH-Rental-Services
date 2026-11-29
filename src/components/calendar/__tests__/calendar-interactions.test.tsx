@@ -28,25 +28,30 @@ vi.mock("next-auth/react", () => ({
   }),
 }))
 vi.mock("@/utils/trpc", () => ({
-  trpc: {
+  useTRPC: () => ({
     bookings: {
-      getBookings: { useQuery: query },
-      blockableItems: { useQuery: () => ({ data: [], isLoading: false }) },
-      blockSlots: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
-      updateBookingStatusByTeam: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
-      cancel: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
-      cancelBlockOccurrence: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
-      stopBlockSeries: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
-    },
-    items: { all: { useQuery: () => ({ data: [], isLoading: false }) } },
-    useUtils: () => ({
-      bookings: {
-        getBookings: { invalidate: vi.fn() },
-        listForRentalTeam: { invalidate: vi.fn() },
-        availability: { invalidate: vi.fn() },
+      listForRentalTeam: { pathFilter: () => ({}) },
+      availability: { pathFilter: () => ({}) },
+
+      getBookings: {
+        pathFilter: () => ({}),
+        queryOptions: query,
       },
-    }),
-  },
+      blockableItems: { queryOptions: () => ({ data: [], isLoading: false }) },
+      blockSlots: { mutationOptions: () => ({ mutate: vi.fn(), isPending: false }) },
+      updateBookingStatusByTeam: { mutationOptions: () => ({ mutate: vi.fn(), isPending: false }) },
+      cancel: { mutationOptions: () => ({ mutate: vi.fn(), isPending: false }) },
+      cancelBlockOccurrence: { mutationOptions: () => ({ mutate: vi.fn(), isPending: false }) },
+      stopBlockSeries: { mutationOptions: () => ({ mutate: vi.fn(), isPending: false }) },
+    },
+    items: { all: { queryOptions: () => ({ data: [], isLoading: false }) } },
+  }),
+}))
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useQuery: (result: unknown) => result,
+  useMutation: (result: unknown) => result,
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }))
 vi.mock("@/components/ui/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }))
 

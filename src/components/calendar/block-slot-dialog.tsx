@@ -22,12 +22,14 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { addHours } from "date-fns"
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
 import { useToast } from "@/components/ui/use-toast"
 import { useI18n } from "@/locales/i18n"
 import { useCalendar } from "./calendar-provider"
 import type { BlockRecurrenceFrequency } from "@/types"
 import { formatBerlinDateTime, parseBerlinDateTime, toBerlinDate } from "@/lib/berlin-time"
+
+import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query"
 
 const recurrenceOptions: Array<{ value: BlockRecurrenceFrequency; labelKey: string }> = [
   { value: "NONE", labelKey: "adminCalendar.block.none" },
@@ -51,10 +53,11 @@ export function BlockSlotDialog({ open, onOpenChange }: BlockSlotDialogProps) {
 }
 
 function BlockSlotForm({ open, onOpenChange }: BlockSlotDialogProps) {
+  const trpc = useTRPC()
   const { t, locale } = useI18n()
   const { toast } = useToast()
   const { selectedDate, setSelectedDate } = useCalendar()
-  const utils = trpc.useUtils()
+  const queryClient = useQueryClient()
 
   function handleOpenChange(nextOpen: boolean) {
     if (!nextOpen) setSelectedDate(null)
@@ -66,10 +69,12 @@ function BlockSlotForm({ open, onOpenChange }: BlockSlotDialogProps) {
     isLoading: itemsLoading,
     isError: itemsError,
     refetch: retryItems,
-  } = trpc.bookings.blockableItems.useQuery(undefined, {
-    enabled: open,
-    staleTime: 0,
-  })
+  } = useQuery(
+    trpc.bookings.blockableItems.queryOptions(undefined, {
+      enabled: open,
+      staleTime: 0,
+    }),
+  )
 
   const [itemId, setItemId] = useState<string>("")
   const [initialDate] = useState(() => selectedDate ?? toBerlinDate())
@@ -84,28 +89,30 @@ function BlockSlotForm({ open, onOpenChange }: BlockSlotDialogProps) {
 
   const selectedItem = useMemo(() => items.find((item) => item.id === itemId), [items, itemId])
 
-  const blockSlots = trpc.bookings.blockSlots.useMutation({
-    onSuccess: (result) => {
-      utils.bookings.getBookings.invalidate()
-      utils.bookings.listForRentalTeam.invalidate()
-      utils.bookings.availability.invalidate()
-      toast({
-        title: t("adminCalendar.block.successTitle"),
-        description: t(
-          result.indefinite
-            ? "adminCalendar.block.indefiniteSuccess"
-            : "adminCalendar.block.successDescription",
-          {
-            item: result.title ?? "",
-          },
-        ),
-      })
-      handleOpenChange(false)
-    },
-    onError: (error) => {
-      setFormError(error.message)
-    },
-  })
+  const blockSlots = useMutation(
+    trpc.bookings.blockSlots.mutationOptions({
+      onSuccess: (result) => {
+        queryClient.invalidateQueries(trpc.bookings.getBookings.pathFilter())
+        queryClient.invalidateQueries(trpc.bookings.listForRentalTeam.pathFilter())
+        queryClient.invalidateQueries(trpc.bookings.availability.pathFilter())
+        toast({
+          title: t("adminCalendar.block.successTitle"),
+          description: t(
+            result.indefinite
+              ? "adminCalendar.block.indefiniteSuccess"
+              : "adminCalendar.block.successDescription",
+            {
+              item: result.title ?? "",
+            },
+          ),
+        })
+        handleOpenChange(false)
+      },
+      onError: (error) => {
+        setFormError(error.message)
+      },
+    }),
+  )
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault()

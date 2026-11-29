@@ -1,7 +1,7 @@
 "use client"
 
 import { useI18n } from "@/locales/i18n"
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
 import { CalendarDays, XCircle, Hourglass, Clock3 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
@@ -11,17 +11,20 @@ import DashboardHelpSheet from "@/components/DashboardHelpSheet"
 import type { AdminDashboardProps, AdminView } from "./types"
 import { AdminActionCard } from "./AdminActionCard"
 
+import { useQuery } from "@tanstack/react-query"
+
 export function AdminHome({
   onGoBack,
   onSectionChange: handleNavigateToSection,
 }: Pick<AdminDashboardProps, "onGoBack"> & { onSectionChange: (section: AdminView) => void }) {
+  const trpc = useTRPC()
   const { t, locale } = useI18n()
   const {
     data: statsData,
     isLoading: isLoadingStats,
     error: statsError,
     refetch,
-  } = trpc.admin.dashboardStats.useQuery(undefined, { refetchOnWindowFocus: false })
+  } = useQuery(trpc.admin.dashboardStats.queryOptions(undefined, { refetchOnWindowFocus: false }))
   const stats = {
     activeItemsSuffix: t("adminDashboard.home.activeItemsSuffix"),
     totalItems: statsData?.totalItems ?? 0,

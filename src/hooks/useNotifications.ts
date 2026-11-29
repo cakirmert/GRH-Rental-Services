@@ -1,21 +1,26 @@
 import { useEffect, useState } from "react"
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
+
+import { useQuery } from "@tanstack/react-query"
 
 /**
  * Hook that manages notification fetching with visibility-based optimization
  * @returns tRPC query result for notifications
  */
 export function useNotifications() {
+  const trpc = useTRPC()
   const [visible, setVisible] = useState(
     typeof document === "undefined" ? true : document.visibilityState === "visible",
   )
 
-  const query = trpc.notifications.getAll.useQuery(undefined, {
-    refetchInterval: 60000,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    enabled: visible,
-  })
+  const query = useQuery(
+    trpc.notifications.getAll.queryOptions(undefined, {
+      refetchInterval: 60000,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
+      enabled: visible,
+    }),
+  )
 
   useEffect(() => {
     const handleVisibility = () => {

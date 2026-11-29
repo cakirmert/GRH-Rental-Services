@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect, useRef } from "react"
 import { useI18n } from "@/locales/i18n"
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
 import { type BookingForRentalTeam } from "@/types/booking"
 import { BookingStatus } from "@prisma/client"
 import { toast } from "@/components/ui/use-toast"
@@ -10,12 +10,15 @@ import { useDebounce } from "@/hooks/useDebounce"
 import { splitNoteEntries } from "./booking-notes"
 import type { StaffDashboardProps, StaffView } from "./types"
 
+import { useQueryClient, useInfiniteQuery, useMutation } from "@tanstack/react-query"
+
 export function useStaffBookings({
   view,
   onViewChange,
 }: Pick<StaffDashboardProps, "view" | "onViewChange">) {
+  const trpc = useTRPC()
   const { t } = useI18n()
-  const trpcUtils = trpc.useUtils()
+  const queryClient = useQueryClient()
   const active = useRef(true)
   useEffect(() => {
     active.current = true
@@ -60,10 +63,12 @@ export function useStaffBookings({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = trpc.bookings.listForRentalTeam.useInfiniteQuery(queryInput, {
-    getNextPageParam: (lastPage) => lastPage.nextCursor,
-    enabled: viewMode === "list",
-  })
+  } = useInfiniteQuery(
+    trpc.bookings.listForRentalTeam.infiniteQueryOptions(queryInput, {
+      getNextPageParam: (lastPage) => lastPage.nextCursor,
+      enabled: viewMode === "list",
+    }),
+  )
 
   // Flatten bookings and ensure item.totalQuantity is present (if not, fallback to 1)
   const bookings: BookingForRentalTeam[] =
@@ -83,7 +88,8 @@ export function useStaffBookings({
       })),
     ) ?? []
 
-  const updateStatusMutation = trpc.bookings.updateBookingStatusByTeam.useMutation({
+  const updateStatusMutation = useMutation({
+    ...trpc.bookings.updateBookingStatusByTeam.mutationOptions(),
     onSuccess: (updatedBooking) => {
       if (!active.current) return
       toast({
@@ -97,7 +103,7 @@ export function useStaffBookings({
           }),
         }),
       })
-      trpcUtils.bookings.listForRentalTeam.invalidate(queryInput)
+      queryClient.invalidateQueries(trpc.bookings.listForRentalTeam.infiniteQueryFilter(queryInput))
       setShowActionModal(false)
       setSelectedBookingForAction(null)
     },
@@ -112,7 +118,8 @@ export function useStaffBookings({
     },
   })
 
-  const addNoteMutation = trpc.bookings.addRentalNote.useMutation({
+  const addNoteMutation = useMutation({
+    ...trpc.bookings.addRentalNote.mutationOptions(),
     onSuccess: (updatedBooking) => {
       if (!active.current) return
       toast({
@@ -128,7 +135,7 @@ export function useStaffBookings({
       setNoteDialogBooking((prev) =>
         prev ? { ...prev, notes: updatedBooking.notes ?? null } : prev,
       )
-      trpcUtils.bookings.listForRentalTeam.invalidate(queryInput)
+      queryClient.invalidateQueries(trpc.bookings.listForRentalTeam.infiniteQueryFilter(queryInput))
     },
     onError: (err) => {
       if (!active.current) return
@@ -140,7 +147,7 @@ export function useStaffBookings({
     },
   })
 
-  const addActionNoteMutation = trpc.bookings.addRentalNote.useMutation()
+  const addActionNoteMutation = useMutation(trpc.bookings.addRentalNote.mutationOptions())
 
   useEffect(() => {
     const updateCurrentTime = () => setCurrentTimeMs(Date.now())

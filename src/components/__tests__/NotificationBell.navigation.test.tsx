@@ -22,14 +22,20 @@ vi.mock("@/hooks/useNotifications", () => ({
   useNotifications: () => ({ data: mocks.notifications, refetch: vi.fn() }),
 }))
 vi.mock("@/utils/trpc", () => ({
-  trpc: {
-    useUtils: () => ({ notifications: { getAll: { setData: vi.fn() } } }),
+  useTRPC: () => ({
     notifications: {
-      markRead: { useMutation: () => ({ mutate: mocks.markRead }) },
-      delete: { useMutation: () => ({ mutate: vi.fn() }) },
-      clearAll: { useMutation: () => ({ mutate: vi.fn() }) },
+      getAll: { queryKey: () => ["notifications"] },
+
+      markRead: { mutationOptions: () => ({ mutate: mocks.markRead }) },
+      delete: { mutationOptions: () => ({ mutate: vi.fn() }) },
+      clearAll: { mutationOptions: () => ({ mutate: vi.fn() }) },
     },
-  },
+  }),
+}))
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useMutation: (result: unknown) => result,
+  useQueryClient: () => ({ setQueryData: vi.fn() }),
 }))
 beforeEach(() => {
   vi.clearAllMocks()

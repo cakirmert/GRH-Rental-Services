@@ -44,10 +44,10 @@ vi.mock("next/dynamic", () => ({
     },
 }))
 vi.mock("@/utils/trpc", () => ({
-  trpc: {
+  useTRPC: () => ({
     problemReports: {
       submit: {
-        useMutation: () => ({
+        mutationOptions: () => ({
           mutate: mocks.mutate,
           reset: mocks.reset,
           error: mocks.error,
@@ -55,8 +55,13 @@ vi.mock("@/utils/trpc", () => ({
         }),
       },
     },
-    user: { getPasskeys: { useQuery: () => ({ data: [], isLoading: false }) } },
-  },
+    user: { getPasskeys: { queryOptions: () => ({ data: [], isLoading: false }) } },
+  }),
+}))
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useQuery: (result: unknown) => result,
+  useMutation: (result: unknown) => result,
 }))
 vi.mock("@/contexts/ViewContext", () => ({
   useView: () => ({ setView: mocks.setView }),

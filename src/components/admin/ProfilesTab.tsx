@@ -1,10 +1,9 @@
 // src/components/admin/ProfilesTab.tsx
 "use client"
-
 import React, { useState, useMemo, useCallback } from "react"
 import clsx from "clsx"
 import { ItemType } from "@prisma/client"
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
 import { useI18n } from "@/locales/i18n"
 
 import type { inferRouterOutputs } from "@trpc/server"
@@ -25,6 +24,8 @@ import {
 } from "@/components/ui/accordion"
 import { Loader2, User, Info, Pencil, Save, RotateCcw, Users as UsersIcon } from "lucide-react"
 import { toast } from "@/components/ui/use-toast"
+
+import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query"
 
 type RouterOutput = inferRouterOutputs<AppRouter>
 type ItemWithDefaults = RouterOutput["admin"]["itemsDefaults"]["list"][number]
@@ -52,11 +53,12 @@ const useItemTypeLabels = () => {
 type RentalMember = RouterOutput["admin"]["rentalTeamMembers"]["list"][number]
 
 export default function ProfilesTab() {
-  const { data: members = [], isLoading: membersLoading } =
-    trpc.admin.rentalTeamMembers.list.useQuery(undefined, { initialData: [] })
-  const { data: items = [], isLoading: itemsLoading } = trpc.admin.itemsDefaults.list.useQuery(
-    undefined,
-    { initialData: [] },
+  const trpc = useTRPC()
+  const { data: members = [], isLoading: membersLoading } = useQuery(
+    trpc.admin.rentalTeamMembers.list.queryOptions(undefined, { initialData: [] }),
+  )
+  const { data: items = [], isLoading: itemsLoading } = useQuery(
+    trpc.admin.itemsDefaults.list.queryOptions(undefined, { initialData: [] }),
   )
   const [requestedMemberId, setRequestedMemberId] = useState<string | null>(null)
   const [memberSearch, setMemberSearch] = useState("")
@@ -103,17 +105,20 @@ function AssignmentEditor({
   itemSearch: string
   setItemSearch: (value: string) => void
 }) {
+  const trpc = useTRPC()
   const { t, locale } = useI18n()
-  const utils = trpc.useContext()
+  const queryClient = useQueryClient()
   const getItemTypeLabel = useItemTypeLabels()
   const selectedMemberId = selectedMember?.id ?? null
   const [pendingAssignments, setPendingAssignments] = useState<Record<string, boolean>>({})
 
-  const updateAssignment = trpc.admin.itemsDefaults.update.useMutation({
-    onError: (error) => {
-      toast({ title: t("common.error"), description: error.message, variant: "destructive" })
-    },
-  })
+  const updateAssignment = useMutation(
+    trpc.admin.itemsDefaults.update.mutationOptions({
+      onError: (error) => {
+        toast({ title: t("common.error"), description: error.message, variant: "destructive" })
+      },
+    }),
+  )
 
   const handleTogglePendingAssignment = (itemId: string, assignToCurrentMember: boolean) => {
     if (!selectedMemberId) return
@@ -200,7 +205,7 @@ function AssignmentEditor({
           title: t("common.success"),
           description: t("adminDashboard.defaults.assignmentsSavedSuccess"),
         })
-        utils.admin.itemsDefaults.list.invalidate()
+        queryClient.invalidateQueries(trpc.admin.itemsDefaults.list.pathFilter())
         setPendingAssignments({})
       })
       .catch((error) => {

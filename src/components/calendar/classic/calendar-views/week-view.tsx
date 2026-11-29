@@ -1,7 +1,7 @@
 "use client"
 
 import { useCalendar } from "../../calendar-provider"
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
 import { startOfWeek, endOfWeek, eachDayOfInterval } from "date-fns"
 import { cn } from "@/lib/utils"
 import { BookingEvent } from "../booking-event"
@@ -16,21 +16,26 @@ import {
 } from "../../calendar-utils"
 import { formatInBerlin as format, toBerlinDate } from "@/lib/berlin-time"
 
+import { useQuery } from "@tanstack/react-query"
+
 /**
  * Calendar week view component displaying bookings in a time-based grid
  * @returns Week view calendar component
  */
 export function WeekView() {
+  const trpc = useTRPC()
   const { currentDate, setSelectedDate } = useCalendar()
   const {
     data: bookings = [],
     isPending,
     isError,
     refetch,
-  } = trpc.bookings.getBookings.useQuery({
-    start: startOfWeek(currentDate, calendarWeekOptions),
-    end: endOfWeek(currentDate, calendarWeekOptions),
-  })
+  } = useQuery(
+    trpc.bookings.getBookings.queryOptions({
+      start: startOfWeek(currentDate, calendarWeekOptions),
+      end: endOfWeek(currentDate, calendarWeekOptions),
+    }),
+  )
 
   const weekStart = startOfWeek(currentDate, calendarWeekOptions)
   const weekEnd = endOfWeek(currentDate, calendarWeekOptions)

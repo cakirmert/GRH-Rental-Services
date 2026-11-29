@@ -13,14 +13,19 @@ const { availabilityUseQuery } = vi.hoisted(() => ({
 }))
 
 vi.mock("@/utils/trpc", () => ({
-  trpc: {
+  useTRPC: () => ({
     bookings: {
-      availability: { useQuery: availabilityUseQuery },
+      availability: { queryOptions: availabilityUseQuery },
       create: {
-        useMutation: () => ({ mutate: vi.fn() }),
+        mutationOptions: () => ({ mutate: vi.fn() }),
       },
     },
-  },
+  }),
+}))
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useQuery: (result: unknown) => result,
+  useMutation: (result: unknown) => result,
 }))
 
 vi.mock("@/locales/i18n", () => ({

@@ -28,19 +28,26 @@ vi.mock("@/features/identity/client", () => ({
   }),
 }))
 vi.mock("@/utils/trpc", () => ({
-  trpc: {
-    useUtils: () => ({ chat: { list: { invalidate: vi.fn() } } }),
+  useTRPC: () => ({
     chat: {
       list: {
-        useInfiniteQuery: (input: unknown, options: unknown) => {
+        infiniteQueryFilter: (input: unknown) => ({ queryKey: ["chat.list", input] }),
+
+        infiniteQueryOptions: (input: unknown, options: unknown) => {
           mocks.query(input, options)
           return { ...mocks.queryState, refetch: mocks.refetch, fetchNextPage: vi.fn() }
         },
       },
-      send: { useMutation: () => ({ mutate: mocks.send, isPending: mocks.pending }) },
-      markRead: { useMutation: () => ({ mutate: mocks.markRead }) },
+      send: { mutationOptions: () => ({ mutate: mocks.send, isPending: mocks.pending }) },
+      markRead: { mutationOptions: () => ({ mutate: mocks.markRead }) },
     },
-  },
+  }),
+}))
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useMutation: (result: unknown) => result,
+  useInfiniteQuery: (result: unknown) => result,
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }))
 
 const props = { open: true, bookingId: "synthetic-booking", onOpenChange: vi.fn() }

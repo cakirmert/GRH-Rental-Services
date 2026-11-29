@@ -1,11 +1,10 @@
 // src/components/admin/ItemsTab.tsx
 "use client"
-
 import React, { useState, useMemo } from "react"
 import clsx from "clsx"
 import Image from "next/image"
 import { ItemType } from "@prisma/client"
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
 import { useI18n } from "@/locales/i18n"
 import { getOptimizedImageUrl } from "@/lib/imageUtils"
 
@@ -57,6 +56,8 @@ import {
   ArrowLeft,
 } from "lucide-react"
 
+import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query"
+
 type RouterOutput = inferRouterOutputs<AppRouter>
 type RouterInput = inferRouterInputs<AppRouter>
 type ItemFullData = RouterInput["admin"]["items"]["create"]
@@ -97,25 +98,28 @@ const useItemTypeLabels = () => {
 }
 
 export default function ItemsTab() {
+  const trpc = useTRPC()
   const { t, locale } = useI18n()
-  const utils = trpc.useContext()
+  const queryClient = useQueryClient()
   const getItemTypeLabel = useItemTypeLabels()
 
   const {
     data: items = [],
     isLoading: isLoadingItemsFallback,
     error: itemsError,
-  } = trpc.admin.items.list.useQuery(undefined, { initialData: [] })
+  } = useQuery(trpc.admin.items.list.queryOptions(undefined, { initialData: [] }))
   const isLoadingItems = isLoadingItemsFallback && items.length === 0
-  const toggleActiveMutation = trpc.admin.items.toggle.useMutation({
-    onSuccess: () => {
-      utils.admin.items.list.invalidate()
-      toast({ title: t("common.statusChanged") })
-    },
-    onError: (error) => {
-      toast({ title: t("common.error"), description: error.message, variant: "destructive" })
-    },
-  })
+  const toggleActiveMutation = useMutation(
+    trpc.admin.items.toggle.mutationOptions({
+      onSuccess: () => {
+        queryClient.invalidateQueries(trpc.admin.items.list.pathFilter())
+        toast({ title: t("common.statusChanged") })
+      },
+      onError: (error) => {
+        toast({ title: t("common.error"), description: error.message, variant: "destructive" })
+      },
+    }),
+  )
   const [search, setSearch] = useState("")
   const [typeFilter, setTypeFilter] = useState<"ALL" | ItemType>("ALL")
   const filteredItems = useMemo(
@@ -179,28 +183,32 @@ export default function ItemsTab() {
     setViewMode("form")
   }
 
-  const createItemMutation = trpc.admin.items.create.useMutation({
-    onSuccess: () => {
-      utils.admin.items.list.invalidate()
-      toast({ title: t("adminDashboard.items.itemCreatedSuccess") })
-      setViewMode("list")
-      setItemImages([])
-    },
-    onError: (error) => {
-      toast({ title: t("common.error"), description: error.message, variant: "destructive" })
-    },
-  })
+  const createItemMutation = useMutation(
+    trpc.admin.items.create.mutationOptions({
+      onSuccess: () => {
+        queryClient.invalidateQueries(trpc.admin.items.list.pathFilter())
+        toast({ title: t("adminDashboard.items.itemCreatedSuccess") })
+        setViewMode("list")
+        setItemImages([])
+      },
+      onError: (error) => {
+        toast({ title: t("common.error"), description: error.message, variant: "destructive" })
+      },
+    }),
+  )
 
-  const updateItemMutation = trpc.admin.items.update.useMutation({
-    onSuccess: () => {
-      utils.admin.items.list.invalidate()
-      toast({ title: t("adminDashboard.items.itemUpdatedSuccess") })
-      setViewMode("list")
-    },
-    onError: (error) => {
-      toast({ title: t("common.error"), description: error.message, variant: "destructive" })
-    },
-  })
+  const updateItemMutation = useMutation(
+    trpc.admin.items.update.mutationOptions({
+      onSuccess: () => {
+        queryClient.invalidateQueries(trpc.admin.items.list.pathFilter())
+        toast({ title: t("adminDashboard.items.itemUpdatedSuccess") })
+        setViewMode("list")
+      },
+      onError: (error) => {
+        toast({ title: t("common.error"), description: error.message, variant: "destructive" })
+      },
+    }),
+  )
 
   const handleSubmitForm = () => {
     if (!formData.titleEn.trim()) {

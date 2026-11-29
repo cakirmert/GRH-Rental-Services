@@ -7,6 +7,7 @@ on:
       - package-lock.json
       - .npmrc
       - .node-version
+      - .github/dependabot.yml
       - .github/workflows/dependency-install.yml
 
 permissions:
@@ -23,3 +24,22 @@ jobs:
         with:
           node-version-file: .node-version
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm exec --no -- prisma generate
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: Unit tests with local settings
+        env:
+          GRH_TEST_DATABASE_URL: postgresql://test:test@127.0.0.1:5432/grh_test
+          GRH_TEST_AUTH_SECRET: grh-dependency-check-fixture-secret-001
+        run: |
+          node --input-type=module <<'NODE'
+          import { spawnSync } from "node:child_process"
+          import { localEnvironment } from "./scripts/local-site.mjs"
+
+          const test = spawnSync(
+            process.execPath,
+            ["node_modules/vitest/vitest.mjs", "run", "--project", "unit"],
+            { env: localEnvironment({}, process.env, "test"), stdio: "inherit" },
+          )
+          process.exitCode = test.status ?? 1
+          NODE

@@ -1,5 +1,4 @@
 "use client"
-
 // src/components/InteractiveTimeRangePicker.tsx
 // -----------------------------------------------------------------------------
 // Interactive time range picker with visual feedback for bookings.
@@ -21,7 +20,7 @@ import {
   type FieldPath,
   type FieldValues,
 } from "react-hook-form"
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
 import { useI18n } from "@/locales/i18n"
 import { bookingAvailabilityCopy } from "@/locales/booking-availability"
 import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip"
@@ -32,6 +31,8 @@ import {
   availableTimeDefaults,
 } from "@/utils/bookingAvailability"
 import { formatInBerlin as format, toBerlinDate } from "@/lib/berlin-time"
+
+import { useQuery } from "@tanstack/react-query"
 
 interface TimeRangeFieldValues extends FieldValues {
   startTime: string
@@ -73,6 +74,7 @@ export default function InteractiveTimeRangePicker<TFieldValues extends TimeRang
   totalQuantity,
   onAvailabilityConflict,
 }: Props<TFieldValues>) {
+  const trpc = useTRPC()
   const { t, locale } = useI18n()
   const copy = bookingAvailabilityCopy[locale === "de" ? "de" : "en"]
   const dateLocale = locale === "de" ? de : enUS
@@ -91,15 +93,17 @@ export default function InteractiveTimeRangePicker<TFieldValues extends TimeRang
     data: intervals = [],
     isLoading: intervalsLoading,
     error: intervalsError,
-  } = trpc.bookings.availability.useQuery(
-    {
-      itemId,
-      from: queryStartDate.toISOString(),
-      to: queryEndDate.toISOString(),
-    },
-    {
-      enabled: !!itemId && !!fromDate,
-    },
+  } = useQuery(
+    trpc.bookings.availability.queryOptions(
+      {
+        itemId,
+        from: queryStartDate.toISOString(),
+        to: queryEndDate.toISOString(),
+      },
+      {
+        enabled: !!itemId && !!fromDate,
+      },
+    ),
   )
 
   const confirmed = React.useMemo(

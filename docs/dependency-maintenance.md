@@ -7,23 +7,25 @@ than forcing incompatible peers.
 ## Automated checks
 
 The repository's Dependabot configuration checks weekly on Sunday in the
-configured Berlin timezone. Keep `@trpc/client`, `@trpc/react-query` and
-`@trpc/server` pinned to the same release because they declare exact peer
+configured Berlin timezone. Keep `@trpc/client`, `@trpc/server` and
+`@trpc/tanstack-react-query` pinned to the same release because they declare exact peer
 versions. Dependabot groups tRPC updates in dedicated pull requests. Other
 routine minor and patch updates share a group, with major updates reviewed
 separately. Security updates run independently of the weekly schedule.
-Updates are merged manually.
+The Sunday review can merge routine Dependabot updates after the dependency
+check and Vercel preview pass on the current PR head. Review major upgrades
+and changes outside the dependency files separately.
 
 The **Dependency install** pull request check runs a clean `npm ci` on Linux
-with the repository's Node version. It checks the lockfile and peer dependencies
-with install scripts disabled. The Vercel preview runs Prisma generation and
-the application build.
+with the repository's Node version and install scripts disabled. It then
+generates the Prisma client, checks types and lint, and runs the unit suite
+with isolated test settings. The Vercel preview builds the application.
 
 Enable repository secret scanning, push protection and dependency alerts where
 supported. Configuration files do not prove those account-level settings are
 enabled; verify them through the repository's administration tools.
 
-## Update review
+## Manual update review
 
 1. Read official release notes and check runtime/peer compatibility.
 2. Review aliases and overrides before replacing them.

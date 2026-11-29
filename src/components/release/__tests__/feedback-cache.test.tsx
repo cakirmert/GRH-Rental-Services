@@ -22,37 +22,25 @@ vi.mock("next-auth/react", () => ({
 vi.mock("@/contexts/AuthModalContext", () => ({ useAuthModal: () => ({ openAuthModal: vi.fn() }) }))
 vi.mock("@/contexts/ReleaseContext", () => ({ useRelease: () => ({ mode: "classic" }) }))
 vi.mock("@/locales/i18n", () => ({ useI18n: () => ({ locale: "en", t: (key: string) => key }) }))
-vi.mock("@/utils/trpc", async () => {
-  const { useQuery, useQueryClient } = await import("@tanstack/react-query")
-  return {
-    trpc: {
-      releaseFeedback: {
-        getMine: {
-          // Only the transport is mocked: input identity, all component query
-          // options, observer lifetimes, and cache/refetch state remain real.
-          useQuery: (input: Input, options: Record<string, unknown>) =>
-            useQuery({
-              queryKey: cacheKey(input),
-              queryFn: () => fetchMine(input),
-              ...options,
-            }),
-        },
-        submit: { useMutation: () => ({ mutate: vi.fn(), isPending: false, isError: false }) },
+vi.mock("@/utils/trpc", () => ({
+  useTRPC: () => ({
+    releaseFeedback: {
+      getMine: {
+        // Keep the component's real query lifecycle and isolate the transport.
+        queryOptions: (input: Input, options: Record<string, unknown>) => ({
+          queryKey: cacheKey(input),
+          queryFn: () => fetchMine(input),
+          ...options,
+        }),
+        queryFilter: (input: Input) => ({ queryKey: cacheKey(input) }),
       },
-      useUtils: () => {
-        const client = useQueryClient()
-        return {
-          releaseFeedback: {
-            getMine: {
-              invalidate: (input: Input) => client.invalidateQueries({ queryKey: cacheKey(input) }),
-            },
-            summary: { invalidate: vi.fn() },
-          },
-        }
+      submit: { mutationOptions: () => ({ mutationFn: vi.fn().mockResolvedValue({}) }) },
+      summary: {
+        queryFilter: (input: unknown) => ({ queryKey: ["releaseFeedback.summary", input] }),
       },
     },
-  }
-})
+  }),
+}))
 
 function deferred<T>() {
   let resolve!: (value: T) => void

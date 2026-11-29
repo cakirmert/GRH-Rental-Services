@@ -24,25 +24,28 @@ vi.mock("@/components/NotAuthorized", () => ({ default: () => <p>Staff access re
 vi.mock("@/components/DashboardHelpSheet", () => ({ default: () => null }))
 vi.mock("@/components/calendar/calendar", () => ({ Calendar: () => <p>Staff calendar</p> }))
 vi.mock("@/components/ui/use-toast", () => ({ toast: vi.fn() }))
-vi.mock("@/utils/trpc", async () => {
-  const { useMutation } = await import("@tanstack/react-query")
-  return {
-    trpc: {
-      useUtils: () => ({ bookings: { listForRentalTeam: { invalidate: vi.fn() } } }),
-      bookings: {
-        listForRentalTeam: { useInfiniteQuery: mocks.list },
-        addRentalNote: {
-          useMutation: (options: object = {}) =>
-            useMutation({ mutationFn: mocks.note, ...options }),
-        },
-        updateBookingStatusByTeam: {
-          useMutation: (options: object = {}) =>
-            useMutation({ mutationFn: mocks.status, ...options }),
-        },
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useInfiniteQuery: (result: unknown) => result,
+}))
+vi.mock("@/utils/trpc", () => ({
+  useTRPC: () => ({
+    bookings: {
+      listForRentalTeam: {
+        infiniteQueryOptions: mocks.list,
+        infiniteQueryFilter: (input: unknown) => ({
+          queryKey: ["bookings.listForRentalTeam", input],
+        }),
+      },
+      addRentalNote: {
+        mutationOptions: (options: object = {}) => ({ mutationFn: mocks.note, ...options }),
+      },
+      updateBookingStatusByTeam: {
+        mutationOptions: (options: object = {}) => ({ mutationFn: mocks.status, ...options }),
       },
     },
-  }
-})
+  }),
+}))
 const booking = {
   id: "synthetic-booking",
   status: "REQUESTED",

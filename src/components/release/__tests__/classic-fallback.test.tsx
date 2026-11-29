@@ -10,29 +10,30 @@ type FeedbackInput = {
   sentiment: string
   message: string
 }
-const { account, save, setMode, close, invalidate } = vi.hoisted(() => ({
+const { account, save, setMode, close } = vi.hoisted(() => ({
   account: { id: "staff-a", role: "RENTAL" },
   save: vi.fn<(input: FeedbackInput) => Promise<unknown>>(),
   setMode: vi.fn(),
   close: vi.fn(),
-  invalidate: vi.fn(),
 }))
 vi.mock("next-auth/react", () => ({
   useSession: () => ({ data: { user: account }, status: "authenticated" }),
 }))
 vi.mock("@/contexts/ReleaseContext", () => ({ useRelease: () => ({ mode: "preview", setMode }) }))
 vi.mock("@/locales/i18n", () => ({ useI18n: () => ({ locale: "en" }) }))
-vi.mock("@/utils/trpc", async () => {
-  const { useMutation } = await import("@tanstack/react-query")
-  return {
-    trpc: {
-      releaseFeedback: {
-        submit: { useMutation: () => useMutation({ mutationFn: save, retry: false }) },
+vi.mock("@/utils/trpc", () => ({
+  useTRPC: () => ({
+    releaseFeedback: {
+      submit: { mutationOptions: () => ({ mutationFn: save, retry: false }) },
+      getMine: {
+        queryFilter: (input: unknown) => ({ queryKey: ["releaseFeedback.getMine", input] }),
       },
-      useUtils: () => ({ releaseFeedback: { getMine: { invalidate }, summary: { invalidate } } }),
+      summary: {
+        queryFilter: (input: unknown) => ({ queryKey: ["releaseFeedback.summary", input] }),
+      },
     },
-  }
-})
+  }),
+}))
 
 let client: QueryClient
 function dialog() {
@@ -48,7 +49,6 @@ beforeEach(() => {
   save.mockReset()
   setMode.mockReset()
   close.mockReset()
-  invalidate.mockReset()
   localStorage.clear()
   client = new QueryClient()
 })
@@ -74,6 +74,7 @@ describe("return to classic calendar", () => {
   })
 
   it("saves the reason using the existing contract and switches only after success", async () => {
+    const invalidate = vi.spyOn(client, "invalidateQueries")
     let resolve!: (value: unknown) => void
     save.mockReturnValue(
       new Promise((done) => {
@@ -102,7 +103,9 @@ describe("return to classic calendar", () => {
     })
     await waitFor(() => expect(setMode).toHaveBeenCalledWith("classic"))
     expect(close).toHaveBeenCalledOnce()
-    expect(invalidate).toHaveBeenCalledWith({ releaseId: RELEASE_ID, userId: "staff-a" })
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ["releaseFeedback.getMine", { releaseId: RELEASE_ID, userId: "staff-a" }],
+    })
   })
 
   it("keeps the reason visible after failure and provides an explicit unsaved escape", async () => {

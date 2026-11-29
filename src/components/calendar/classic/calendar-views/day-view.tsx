@@ -1,24 +1,29 @@
 "use client"
 
 import { useCalendar } from "../../calendar-provider"
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
 import { addDays, startOfDay } from "date-fns"
 import { BookingEvent } from "../booking-event"
 import { CalendarQueryState } from "../../calendar-query-state"
 import { bookingMinutesForDay, bookingsForDay, HOUR_HEIGHT, hours } from "../../calendar-utils"
 import { berlinContext, formatInBerlin as format, toBerlinDate } from "@/lib/berlin-time"
 
+import { useQuery } from "@tanstack/react-query"
+
 export function DayView() {
+  const trpc = useTRPC()
   const { currentDate, setSelectedDate } = useCalendar()
   const {
     data: bookings = [],
     isPending,
     isError,
     refetch,
-  } = trpc.bookings.getBookings.useQuery({
-    start: startOfDay(currentDate, berlinContext),
-    end: addDays(startOfDay(currentDate, berlinContext), 1, berlinContext),
-  })
+  } = useQuery(
+    trpc.bookings.getBookings.queryOptions({
+      start: startOfDay(currentDate, berlinContext),
+      end: addDays(startOfDay(currentDate, berlinContext), 1, berlinContext),
+    }),
+  )
 
   const dayBookings = bookingsForDay(bookings, currentDate)
 

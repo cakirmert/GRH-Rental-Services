@@ -19,31 +19,34 @@ const mocks = vi.hoisted(() => ({
   mutationError: null as { message: string } | null,
 }))
 vi.mock("@/utils/trpc", () => ({
-  trpc: {
+  useTRPC: () => ({
     bookings: {
-      blockableItems: { useQuery: mocks.items },
-      blockSlots: { useMutation: () => ({ mutate: mocks.create, isPending: false }) },
+      getBookings: { pathFilter: () => ({}) },
+      listForRentalTeam: { pathFilter: () => ({}) },
+      availability: { pathFilter: () => ({}) },
+
+      blockableItems: { queryOptions: mocks.items },
+      blockSlots: { mutationOptions: () => ({ mutate: mocks.create, isPending: false }) },
       cancelBlockOccurrence: {
-        useMutation: () => ({
+        mutationOptions: () => ({
           mutate: mocks.cancelOccurrence,
           isPending: false,
           error: mocks.mutationError,
         }),
       },
-      stopBlockSeries: { useMutation: () => ({ mutate: mocks.stopSeries, isPending: false }) },
-      cancel: { useMutation: () => ({ mutate: mocks.cancelBooking, isPending: false }) },
+      stopBlockSeries: { mutationOptions: () => ({ mutate: mocks.stopSeries, isPending: false }) },
+      cancel: { mutationOptions: () => ({ mutate: mocks.cancelBooking, isPending: false }) },
       updateBookingStatusByTeam: {
-        useMutation: () => ({ mutate: mocks.updateBooking, isPending: false }),
+        mutationOptions: () => ({ mutate: mocks.updateBooking, isPending: false }),
       },
     },
-    useUtils: () => ({
-      bookings: {
-        getBookings: { invalidate: vi.fn() },
-        listForRentalTeam: { invalidate: vi.fn() },
-        availability: { invalidate: vi.fn() },
-      },
-    }),
-  },
+  }),
+}))
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useQuery: (result: unknown) => result,
+  useMutation: (result: unknown) => result,
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }))
 vi.mock("@/components/ui/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }))
 

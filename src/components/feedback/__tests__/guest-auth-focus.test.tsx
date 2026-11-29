@@ -20,12 +20,16 @@ vi.mock("@/contexts/ViewContext", () => ({
 }))
 vi.mock("@/lib/webauthnUtils", () => ({ isPasskeySupported: () => false }))
 vi.mock("@/utils/trpc", () => ({
-  trpc: {
+  useTRPC: () => ({
     webauthn: {
-      loginOptions: { useMutation: () => ({ mutateAsync: vi.fn() }) },
-      login: { useMutation: () => ({ mutateAsync: vi.fn() }) },
+      loginOptions: { mutationOptions: () => ({ mutateAsync: vi.fn() }) },
+      login: { mutationOptions: () => ({ mutateAsync: vi.fn() }) },
     },
-  },
+  }),
+}))
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useMutation: (result: unknown) => result,
 }))
 vi.mock("next/dynamic", () => ({
   default: () =>

@@ -2,9 +2,11 @@
 
 import { useState, useRef, DragEvent } from "react"
 import Image from "next/image"
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
 import clsx from "clsx"
 import { useI18n } from "@/locales/i18n"
+
+import { useQueryClient, useMutation } from "@tanstack/react-query"
 
 interface ItemImagesFieldProps {
   initialImages: string[]
@@ -18,23 +20,28 @@ interface UploadResponse {
 }
 
 export default function ItemImagesField({ initialImages, itemId, onChange }: ItemImagesFieldProps) {
+  const trpc = useTRPC()
   const { t } = useI18n()
   const [images, setImages] = useState<string[]>(initialImages)
   const [draggingIdx, setDraggingIdx] = useState<number | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const utils = trpc.useContext()
+  const queryClient = useQueryClient()
 
-  const uploadImageMutation = trpc.upload.uploadItemImage.useMutation({
-    onSuccess: (data: UploadResponse) => {
-      if (data.imageUrl) setImages((prev) => [...prev, data.imageUrl])
-    },
-  })
+  const uploadImageMutation = useMutation(
+    trpc.upload.uploadItemImage.mutationOptions({
+      onSuccess: (data: UploadResponse) => {
+        if (data.imageUrl) setImages((prev) => [...prev, data.imageUrl])
+      },
+    }),
+  )
 
-  const updateImagesMutation = trpc.admin.updateImages.useMutation({
-    onSuccess: () => {
-      utils.admin.items.list.invalidate()
-    },
-  })
+  const updateImagesMutation = useMutation(
+    trpc.admin.updateImages.mutationOptions({
+      onSuccess: () => {
+        queryClient.invalidateQueries(trpc.admin.items.list.pathFilter())
+      },
+    }),
+  )
 
   const handleAddFiles = async (files: FileList) => {
     const newImages = [...images]

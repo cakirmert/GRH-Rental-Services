@@ -11,13 +11,16 @@ const mocks = vi.hoisted(() => ({
   invalidate: vi.fn(),
 }))
 vi.mock("@/utils/trpc", () => ({
-  trpc: {
-    useContext: () => ({ admin: { itemsDefaults: { list: { invalidate: mocks.invalidate } } } }),
+  useTRPC: () => ({
     admin: {
-      rentalTeamMembers: { list: { useQuery: () => ({ data: mocks.members, isLoading: false }) } },
+      rentalTeamMembers: {
+        list: { queryOptions: () => ({ data: mocks.members, isLoading: false }) },
+      },
       itemsDefaults: {
         list: {
-          useQuery: () => ({
+          pathFilter: () => ({}),
+
+          queryOptions: () => ({
             data: [
               {
                 id: "bar",
@@ -31,11 +34,17 @@ vi.mock("@/utils/trpc", () => ({
           }),
         },
         update: {
-          useMutation: () => ({ reset: vi.fn(), mutateAsync: mocks.save, isPending: false }),
+          mutationOptions: () => ({ reset: vi.fn(), mutateAsync: mocks.save, isPending: false }),
         },
       },
     },
-  },
+  }),
+}))
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useQuery: (result: unknown) => result,
+  useMutation: (result: unknown) => result,
+  useQueryClient: () => ({ invalidateQueries: mocks.invalidate }),
 }))
 vi.mock("@/components/ui/use-toast", () => ({ toast: vi.fn() }))
 

@@ -10,12 +10,15 @@ import {
   isCalendarToday,
 } from "../calendar-utils"
 import { CalendarQueryState } from "../calendar-query-state"
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
 import { useI18n } from "@/locales/i18n"
 import { cn } from "@/lib/utils"
 import { formatInBerlin as format } from "@/lib/berlin-time"
 
+import { useQuery } from "@tanstack/react-query"
+
 export function AgendaView() {
+  const trpc = useTRPC()
   const { currentDate, setCurrentDate, setView } = useCalendar()
   const { t, locale } = useI18n()
   const start = startOfWeek(currentDate, calendarWeekOptions)
@@ -25,7 +28,7 @@ export function AgendaView() {
     isPending,
     isError,
     refetch,
-  } = trpc.bookings.getBookings.useQuery({ start, end })
+  } = useQuery(trpc.bookings.getBookings.queryOptions({ start, end }))
   if (isPending || isError)
     return (
       <CalendarQueryState

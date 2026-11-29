@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { CheckCircle2, ExternalLink, Globe2, Loader2 } from "lucide-react"
-import { trpc } from "@/utils/trpc"
+import { useTRPC } from "@/utils/trpc"
 import { useI18n } from "@/locales/i18n"
 import { appFeedbackCopy } from "@/locales/app-feedback"
 import { usePrivateContactNavigation } from "./usePrivateContactNavigation"
@@ -17,6 +17,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+
+import { useMutation } from "@tanstack/react-query"
 
 type DeliveryResult = {
   id: string
@@ -34,6 +36,7 @@ export default function AppFeedbackDialog({
   onOpenChange: (open: boolean) => void
   onRestoreFocus: () => void
 }) {
+  const trpc = useTRPC()
   const { locale } = useI18n()
   const openPrivateContact = usePrivateContactNavigation()
   const copy = appFeedbackCopy[locale]
@@ -49,7 +52,7 @@ export default function AppFeedbackDialog({
   const consentInput = useRef<HTMLInputElement>(null)
   const successMessage = useRef<HTMLDivElement>(null)
   const handingOff = useRef(false)
-  const mutation = trpc.problemReports.submit.useMutation()
+  const mutation = useMutation(trpc.problemReports.submit.mutationOptions())
   // A failed request may already have been saved. Retry its unchanged UUID/payload.
   const locked = mutation.isPending || !!mutation.error
 
