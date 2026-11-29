@@ -107,25 +107,24 @@ function AccountSettings({
   const [emailBookingDraft, setEmailBookingDraft] = useState<boolean | null>(null)
   const emailBookingEnabled =
     emailBookingDraft ?? userPreferences?.emailBookingNotifications ?? true
-  const updateName = useMutation(
-    trpc.user.updateName.mutationOptions({
-      onSuccess: async () => {
-        if (!active.current) return
-        await update()
-        toast({
-          title: t("profile.updateSuccess"),
-          description: t("profile.nameUpdated"),
-        })
-      },
-      onError: (error) => {
-        toast({
-          title: t("common.error"),
-          description: error.message,
-          variant: "destructive",
-        })
-      },
-    }),
-  )
+  const updateName = useMutation({
+    ...trpc.user.updateName.mutationOptions(),
+    onSuccess: async () => {
+      if (!active.current) return
+      await update()
+      toast({
+        title: t("profile.updateSuccess"),
+        description: t("profile.nameUpdated"),
+      })
+    },
+    onError: (error) => {
+      toast({
+        title: t("common.error"),
+        description: error.message,
+        variant: "destructive",
+      })
+    },
+  })
 
   const selfDemoteMutation = useMutation(
     trpc.user.selfDemote.mutationOptions({
@@ -173,29 +172,28 @@ function AccountSettings({
       },
     }),
   )
-  const updatePreferences = useMutation(
-    trpc.user.updatePreferences.mutationOptions({
-      onSuccess: (data) => {
-        if (!active.current) return
-        queryClient.setQueryData(trpc.user.getPreferences.queryKey(), data)
-        setEmailBookingDraft(null)
-        toast({
-          title: data.emailBookingNotifications
-            ? t("security.bookingEmailsEnabledToast")
-            : t("security.bookingEmailsDisabledToast"),
-        })
-      },
-      onError: (error) => {
-        if (!active.current) return
-        setEmailBookingDraft(null)
-        toast({
-          title: t("common.error"),
-          description: error.message,
-          variant: "destructive",
-        })
-      },
-    }),
-  )
+  const updatePreferences = useMutation({
+    ...trpc.user.updatePreferences.mutationOptions(),
+    onSuccess: (data) => {
+      if (!active.current) return
+      queryClient.setQueryData(trpc.user.getPreferences.queryKey(), data)
+      setEmailBookingDraft(null)
+      toast({
+        title: data.emailBookingNotifications
+          ? t("security.bookingEmailsEnabledToast")
+          : t("security.bookingEmailsDisabledToast"),
+      })
+    },
+    onError: (error) => {
+      if (!active.current) return
+      setEmailBookingDraft(null)
+      toast({
+        title: t("common.error"),
+        description: error.message,
+        variant: "destructive",
+      })
+    },
+  })
   const passkeySectionRef = useRef<HTMLDivElement | null>(null)
 
   // Check push notification support and subscription

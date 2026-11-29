@@ -2,6 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import NamePrompt from "../NamePrompt"
 
+type MutationCallback = (...args: any[]) => unknown
+
 const mocks = vi.hoisted(() => ({
   session: {
     user: {
@@ -14,7 +16,7 @@ const mocks = vi.hoisted(() => ({
   },
   status: "authenticated",
   preferences: undefined as { emailBookingNotifications: boolean } | undefined,
-  callbacks: {} as Record<string, Record<string, (...args: any[]) => unknown>>,
+  callbacks: {} as Record<string, Record<string, MutationCallback>>,
   mutations: {} as Record<string, ReturnType<typeof vi.fn>>,
   queries: vi.fn(),
   refetch: vi.fn(),
@@ -39,10 +41,9 @@ vi.mock("@/utils/trpc", () => {
       mocks.queries(path)
       return { data: path === "getPreferences" ? mocks.preferences : [], refetch: mocks.refetch }
     },
-    mutationOptions: (callbacks: Record<string, (...args: any[]) => unknown> = {}) => {
-      mocks.callbacks[path] = callbacks
+    mutationOptions: (callbacks: Record<string, MutationCallback> = {}) => {
       const mutate = (mocks.mutations[path] ??= vi.fn())
-      return { mutate, mutateAsync: mutate, isPending: false }
+      return { endpoint: path, ...callbacks, mutate, mutateAsync: mutate, isPending: false }
     },
   })
   return {
@@ -65,7 +66,22 @@ vi.mock("@/utils/trpc", () => {
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-query")>()),
   useQuery: (result: unknown) => result,
-  useMutation: (result: unknown) => result,
+  useMutation: ({
+    endpoint,
+    onSuccess,
+    onError,
+    ...result
+  }: {
+    endpoint: string
+    onSuccess?: MutationCallback
+    onError?: MutationCallback
+  }) => {
+    const callbacks: Record<string, MutationCallback> = {}
+    if (onSuccess) callbacks.onSuccess = onSuccess
+    if (onError) callbacks.onError = onError
+    mocks.callbacks[endpoint] = callbacks
+    return result
+  },
   useQueryClient: () => ({ setQueryData: mocks.setData }),
 }))
 

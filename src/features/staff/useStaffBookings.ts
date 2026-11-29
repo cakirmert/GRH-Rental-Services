@@ -88,70 +88,64 @@ export function useStaffBookings({
       })),
     ) ?? []
 
-  const updateStatusMutation = useMutation(
-    trpc.bookings.updateBookingStatusByTeam.mutationOptions({
-      onSuccess: (updatedBooking) => {
-        if (!active.current) return
-        toast({
-          title: t("rentalDashboard.statusUpdateSuccessTitle", {
-            defaultValue: "Booking Status Updated",
+  const updateStatusMutation = useMutation({
+    ...trpc.bookings.updateBookingStatusByTeam.mutationOptions(),
+    onSuccess: (updatedBooking) => {
+      if (!active.current) return
+      toast({
+        title: t("rentalDashboard.statusUpdateSuccessTitle", {
+          defaultValue: "Booking Status Updated",
+        }),
+        description: t("rentalDashboard.statusUpdateSuccessDesc", {
+          bookingId: updatedBooking.id.substring(0, 8),
+          status: t(`myBookings.tabs.${updatedBooking.status.toLowerCase()}`, {
+            defaultValue: updatedBooking.status,
           }),
-          description: t("rentalDashboard.statusUpdateSuccessDesc", {
-            bookingId: updatedBooking.id.substring(0, 8),
-            status: t(`myBookings.tabs.${updatedBooking.status.toLowerCase()}`, {
-              defaultValue: updatedBooking.status,
-            }),
-          }),
-        })
-        queryClient.invalidateQueries(
-          trpc.bookings.listForRentalTeam.infiniteQueryFilter(queryInput),
-        )
-        setShowActionModal(false)
-        setSelectedBookingForAction(null)
-      },
-      onError: (err) => {
-        if (!active.current) return
-        toast({
-          title: t("errors.title"),
-          description: err.message || t("errors.unexpected"),
-          variant: "destructive",
-        })
-        setShowActionModal(false)
-      },
-    }),
-  )
+        }),
+      })
+      queryClient.invalidateQueries(trpc.bookings.listForRentalTeam.infiniteQueryFilter(queryInput))
+      setShowActionModal(false)
+      setSelectedBookingForAction(null)
+    },
+    onError: (err) => {
+      if (!active.current) return
+      toast({
+        title: t("errors.title"),
+        description: err.message || t("errors.unexpected"),
+        variant: "destructive",
+      })
+      setShowActionModal(false)
+    },
+  })
 
-  const addNoteMutation = useMutation(
-    trpc.bookings.addRentalNote.mutationOptions({
-      onSuccess: (updatedBooking) => {
-        if (!active.current) return
-        toast({
-          title: t("rentalDashboard.addNoteSuccessTitle", {
-            defaultValue: "Note Added",
-          }),
-          description: t("rentalDashboard.addNoteSuccessDesc", {
-            defaultValue: "Saved note for booking {bookingId}.",
-            bookingId: updatedBooking.id.substring(0, 8),
-          }),
-        })
-        setNoteEditorValue("")
-        setNoteDialogBooking((prev) =>
-          prev ? { ...prev, notes: updatedBooking.notes ?? null } : prev,
-        )
-        queryClient.invalidateQueries(
-          trpc.bookings.listForRentalTeam.infiniteQueryFilter(queryInput),
-        )
-      },
-      onError: (err) => {
-        if (!active.current) return
-        toast({
-          title: t("errors.title"),
-          description: err.message || t("errors.unexpected"),
-          variant: "destructive",
-        })
-      },
-    }),
-  )
+  const addNoteMutation = useMutation({
+    ...trpc.bookings.addRentalNote.mutationOptions(),
+    onSuccess: (updatedBooking) => {
+      if (!active.current) return
+      toast({
+        title: t("rentalDashboard.addNoteSuccessTitle", {
+          defaultValue: "Note Added",
+        }),
+        description: t("rentalDashboard.addNoteSuccessDesc", {
+          defaultValue: "Saved note for booking {bookingId}.",
+          bookingId: updatedBooking.id.substring(0, 8),
+        }),
+      })
+      setNoteEditorValue("")
+      setNoteDialogBooking((prev) =>
+        prev ? { ...prev, notes: updatedBooking.notes ?? null } : prev,
+      )
+      queryClient.invalidateQueries(trpc.bookings.listForRentalTeam.infiniteQueryFilter(queryInput))
+    },
+    onError: (err) => {
+      if (!active.current) return
+      toast({
+        title: t("errors.title"),
+        description: err.message || t("errors.unexpected"),
+        variant: "destructive",
+      })
+    },
+  })
 
   const addActionNoteMutation = useMutation(trpc.bookings.addRentalNote.mutationOptions())
 

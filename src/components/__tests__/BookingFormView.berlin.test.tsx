@@ -19,17 +19,17 @@ vi.mock("@/utils/trpc", () => ({
   useTRPC: () => ({
     bookings: {
       create: {
-        mutationOptions: (handlers: typeof state.mutationHandlers) => {
-          state.mutationHandlers = handlers
-          return { mutate: state.mutate }
-        },
+        mutationOptions: () => ({ mutate: state.mutate }),
       },
     },
   }),
 }))
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-query")>()),
-  useMutation: (result: unknown) => result,
+  useMutation: (result: typeof state.mutationHandlers & { mutate: typeof state.mutate }) => {
+    state.mutationHandlers = result
+    return result
+  },
 }))
 vi.mock("@/locales/i18n", () => ({
   useI18n: () => ({ locale: state.locale, t: (key: string) => key }),

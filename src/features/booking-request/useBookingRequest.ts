@@ -105,33 +105,32 @@ export function useBookingRequest(props: BookingRequestProps) {
     },
     [t],
   )
-  const bookingMutation = useMutation(
-    trpc.bookings.create.mutationOptions({
-      onSuccess(data) {
-        if (!active.current) return
-        form.reset(emptyBookingValues)
+  const bookingMutation = useMutation({
+    ...trpc.bookings.create.mutationOptions(),
+    onSuccess(data) {
+      if (!active.current) return
+      form.reset(emptyBookingValues)
 
-        onBookingSuccess(data.id)
-        toast({
-          title: t("bookingSuccess.title"),
-          description: t("bookingSuccess.description", { itemName: item.name }),
-        })
-      },
-      onError(err) {
-        if (!active.current) return
-        setFormError(err.message || t("errors.bookingFailed"))
-        toast({
-          title: t("errors.title"),
-          description: err.message || t("errors.unexpected"),
-          variant: "destructive",
-        })
-      },
-      onSettled() {
-        if (!active.current) return
-        setSubmittingBooking(false)
-      },
-    }),
-  )
+      onBookingSuccess(data.id)
+      toast({
+        title: t("bookingSuccess.title"),
+        description: t("bookingSuccess.description", { itemName: item.name }),
+      })
+    },
+    onError(err) {
+      if (!active.current) return
+      setFormError(err.message || t("errors.bookingFailed"))
+      toast({
+        title: t("errors.title"),
+        description: err.message || t("errors.unexpected"),
+        variant: "destructive",
+      })
+    },
+    onSettled() {
+      if (!active.current) return
+      setSubmittingBooking(false)
+    },
+  })
 
   const validateBookingForm = (): boolean => {
     setFormError(null)
