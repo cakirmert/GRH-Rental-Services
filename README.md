@@ -68,7 +68,7 @@ The lockfile is the authority for installed versions. This release was prepared 
 | Runtime             | Node.js 26.x and npm                                                   |
 | Application         | Next.js 16.4.5, React / React DOM 19.3.1, TypeScript 7                 |
 | Authentication      | Auth.js (`next-auth` 5.0.0-beta.32), Prisma adapter, SimpleWebAuthn 14 |
-| Database            | PostgreSQL, Prisma 7.10.1 with the PostgreSQL driver adapter           |
+| Database            | PostgreSQL, Prisma 7 client and migrations, Prisma 8 contract tooling  |
 | API and client data | tRPC 11.25.0, TanStack Query 5, Zod 4                                  |
 | UI                  | Tailwind CSS 4.3.5, Radix primitives, React Hook Form                  |
 | Checks              | ESLint 10, Vitest 5, Playwright with installed Chrome, Prettier        |
@@ -110,20 +110,25 @@ Generate a test secret once, then keep it consistent across build, server and te
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-Install dependencies and initialize **only that empty local database**. Prisma's
-ordinary CLI does not use the local runner, so select its database explicitly:
+Install dependencies and initialize **only that empty local database**. Use UTC
+for the test database so PostgreSQL and the authentication fixtures agree on
+expiry times. Prisma's CLI bypasses the local runner, so select its database
+explicitly.
 
 ```powershell
 $env:DATABASE_URL = 'postgresql://postgres:choose-a-local-password@127.0.0.1:55432/grh_local?sslmode=disable'
 npm ci
-npx prisma migrate deploy
+npm exec --no -- prisma7 migrate deploy
+npm exec --no -- prisma db verify --schema-only
 Remove-Item Env:DATABASE_URL
 npm run check:local
 npm run dev:local
 ```
 
-`npm ci` generates the Prisma client; it does not seed the database. On an empty
-database the catalog is empty. Optional sample data is available through
+`npm ci` runs `npm run db:generate`. It builds the Prisma 7 client for the app
+and Auth.js and emits the Prisma 8 contract from the same `prisma/schema.prisma`.
+Use `prisma7` for migrations and `prisma db verify --schema-only` to check the
+result against the contract. For a sample catalog on an empty database, use
 `npm run seed`, but that script **deletes the selected database's application data**
 and requires both a loopback `DATABASE_URL` and `GRH_ALLOW_LOCAL_SEED_RESET=true`.
 Use it only for a disposable scratch database, never a restored backup. Clear
@@ -158,6 +163,7 @@ instructions. Never reset migration history or run `migrate reset`, `migrate dev
 | Command                  | Purpose                                                     |
 | ------------------------ | ----------------------------------------------------------- |
 | `npm run check:local`    | Validate the isolated environment without starting a server |
+| `npm run db:generate`    | Regenerate the app client and Prisma 8 contract offline     |
 | `npm run dev:local`      | Development server, localhost:3100                          |
 | `npm run build:local`    | Production build using the isolated environment             |
 | `npm run start:local`    | Serve that build, localhost:3100                            |
@@ -171,16 +177,19 @@ For a release rehearsal, run lint, typecheck, local tests and the local build.
 Start the built site, then run browser tests in a second terminal. Chrome must
 be installed because Playwright selects `channel: "chrome"`. Browser checks cover
 OTP/passkeys, SPA navigation, account isolation, booking/staff flows, and layouts
-in English/German on desktop/mobile. They create and clean up synthetic rows in
-the isolated database; they must not run against production. Screenshot galleries
+in English/German on desktop/mobile. Use only a disposable local database.
+The preview needs an active catalog item. The availability check also expects
+the first item to be fully booked for part of next Friday, for example an
+accepted booking for the seeded Bar from 12:00 to 14:00 Berlin time.
+The tests create and clean up their own synthetic accounts. Screenshot galleries
 are generated under ignored `test-results/fullpage-visual/` and `test-results/ui-polish/`.
 
 `npm run dev`, `build`, `start`, `test`, the Prisma CLI and standalone job commands
 use the operator's environment directly. They are **not** the guarded local workflow.
 The local runner deliberately refuses extra command-line arguments. Its own
 environment-validation tests are included in the Vitest suite.
-There is no repository GitHub Actions test workflow at this handover; run these
-checks before merging or releasing. Dependency alerts do not replace application tests.
+The Dependency install workflow checks generation, types, lint and unit tests.
+Run the PostgreSQL integration and browser suites locally before releasing.
 
 ## Architecture and navigation
 
