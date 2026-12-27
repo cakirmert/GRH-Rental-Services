@@ -24,7 +24,7 @@ jobs:
         with:
           node-version-file: .node-version
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm exec --no -- prisma generate
+      - run: npm run db:generate
       - run: npm run typecheck
       - run: npm run lint
       - name: Unit tests with local settings

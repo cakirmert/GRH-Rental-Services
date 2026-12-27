@@ -18,8 +18,21 @@ and changes outside the dependency files separately.
 
 The **Dependency install** pull request check runs a clean `npm ci` on Linux
 with the repository's Node version and install scripts disabled. It then
-generates the Prisma client, checks types and lint, and runs the unit suite
+uses `npm run db:generate`, checks types and lint, and runs the unit suite
 with isolated test settings. The Vercel preview builds the application.
+
+The app and Auth.js use the Prisma 7 client. The versioned `prisma7` CLI reads
+`prisma7.config.ts` and owns the existing migration history. Prisma 8 reads
+`prisma.config.ts` and emits its contract offline from the same schema.
+Run `npm run db:generate` after schema edits. Keep the Prisma 7 client, adapter
+and CLI aligned, and upgrade the Prisma 8 ORM packages together.
+
+Review the version-specific overrides when updating Prisma. The Prisma 7 CLI
+pins older releases of `mysql2` and `effect`. The Prisma 8 cloud tooling needs
+a `tsdown` version compatible with this project's TypeScript version. The
+`tar` override is limited to the `@vercel/nft` tracing dependency on
+`@mapbox/node-pre-gyp`. Tracing uses its binary lookup API. Recheck compatibility
+before using its archive commands or widening the override.
 
 Enable repository secret scanning, push protection and dependency alerts where
 supported. Configuration files do not prove those account-level settings are
